@@ -1,0 +1,34 @@
+-- 本機 docker compose 第一次啟動（資料庫是空的）時會自動執行這個檔案。
+-- 改了這裡要重建：docker compose down -v && docker compose up -d
+
+create extension if not exists vector;   -- pgvector：向量型別與相似度查詢
+create extension if not exists pg_trgm;  -- 三元組模糊比對：輔具名稱打錯字或簡稱也查得到
+
+-- 法規、申請須知、FAQ 的文字段落（RAG 檢索用）
+create table if not exists chunks (
+    id             bigserial primary key,
+    doc_type       text not null,            -- law / tainan_rule / guide / faq
+    title          text not null,            -- 例：身心障礙者輔具費用補助辦法 第7條
+    content        text not null,
+    source_url     text,
+    effective_date date,
+    embedding      vector(1024),             -- bge-m3 向量
+    tsv            tsvector                  -- jieba 斷詞後的全文檢索欄位
+);
+create index if not exists chunks_embedding_idx on chunks using hnsw (embedding vector_cosine_ops);
+create index if not exists chunks_tsv_idx on chunks using gin (tsv);
+
+-- 輔具費用補助基準表（台南市社會局版，含三種福利身分的金額）
+create table if not exists aid_items (
+    item_no                integer primary key,  -- 項次 1 至 242
+    category               text not null,        -- 例：個人行動輔具
+    name                   text not null,        -- 例：輪椅-輕量化量產型
+    amount_low_income      integer,              -- 低收入戶最高補助金額（元）
+    amount_mid_low_income  integer,              -- 中低收入戶
+    amount_general         integer,              -- 一般戶
+    full_subsidy           boolean not null default false,  -- 基準表加註 ※：各身分皆全額補助
+    min_years              numeric,              -- 最低使用年限（年）
+    assessor               text,                 -- 輔具評估人員：甲類／乙類／不需評估
+    rules                  text                  -- 補助相關規定（補助對象、其他規定）原文
+);
+create index if not exists aid_items_name_trgm_idx on aid_items using gin (name gin_trgm_ops);

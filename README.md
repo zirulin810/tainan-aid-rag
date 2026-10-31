@@ -1,0 +1,54 @@
+# 台南輔具補助 RAG
+
+民眾在網站上點開懸浮球，用白話問台南市身障輔具補助，得到附法規出處的資格、金額與申請步驟。
+
+* 架構與流程：[docs/architecture.md](docs/architecture.md)
+* 技術名詞教學：[docs/learning-guide.md](docs/learning-guide.md)
+* 原始資料來源：[data/sources.yaml](data/sources.yaml)
+
+## 本機開發
+
+需要：Python 3.12、[uv](https://docs.astral.sh/uv/)、Docker Desktop（要先開著）
+
+```bash
+uv sync
+```
+
+```bash
+copy .env.example .env
+```
+
+```bash
+docker compose up -d --wait
+```
+
+```bash
+uv run pytest
+```
+
+* `uv sync`：建立虛擬環境並安裝套件
+* `docker compose up -d --wait`：在背景啟動 PostgreSQL + pgvector，等到可以連線才結束；第一次啟動會自動執行 `sql/schema.sql` 建表
+* `uv run pytest`：跑全部測試；資料庫沒開時，資料庫相關測試會自動略過
+
+### 常用指令
+
+| 要做的事 | 指令 |
+|---|---|
+| 只跑不需要資料庫的測試 | `uv run pytest -m "not integration"` |
+| 停止資料庫（保留資料） | `docker compose stop` |
+| 改了 `sql/schema.sql` 要重建 | `docker compose down -v` 再 `docker compose up -d --wait` |
+| 進資料庫下 SQL | `docker compose exec db psql -U rag -d rag` |
+
+> `down -v` 會刪掉資料庫裡所有資料，之後要重新匯入。
+
+## 資料夾結構
+
+```
+app/          後端（FastAPI、Agent、工具）
+  tools/      Agent 可呼叫的工具
+ingest/       離線建置：解析文件、切塊、轉向量、寫入資料庫
+data/raw/     原始法規與表單
+sql/          建表 SQL
+tests/        pytest
+docs/         設計文件
+```

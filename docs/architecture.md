@@ -81,15 +81,18 @@
 * **輸出**：每個輔具項目一筆結構化資料
   ```python
   class AidItem(BaseModel):
-      item_code: str            # 項次，例如 "B-12"
-      category: str             # 類別，例如 "個人行動輔具"
-      name: str                 # 名稱，例如 "電動輪椅"
-      max_amount: int           # 最高補助金額（元）
-      min_years: float          # 最低使用年限（年）
-      eligibility: str          # 補助對象說明
-      assessment_required: bool # 是否需要評估報告
-      notes: str | None         # 其他規定
+      item_no: int                     # 項次 1 至 242
+      category: str                    # 類別，例如 "個人行動輔具"
+      name: str                        # 名稱，例如 "輪椅-輕量化量產型"
+      amount_low_income: int | None    # 低收入戶最高補助金額（元）
+      amount_mid_low_income: int | None
+      amount_general: int | None       # 一般戶
+      full_subsidy: bool               # 加註 ※：各身分皆全額補助
+      min_years: float | None          # 最低使用年限（年）
+      assessor: str | None             # 輔具評估人員：甲類／乙類
+      rules: str                       # 補助對象與其他規定原文
   ```
+* **資料來源**：用台南市社會局版基準表，它已經依福利身分列好三欄金額，不用自己換算
 * **為什麼要結構化**：金額和年限是精確數字，存成欄位讓程式直接查，不靠 LLM 從文字裡讀，就不會算錯
 * **注意**：表格解析很容易出錯，抽完要人工抽查，這一步最花時間
 
@@ -131,16 +134,18 @@ create table chunks (
 create index on chunks using hnsw (embedding vector_cosine_ops);
 create index on chunks using gin (tsv);
 
--- 補助基準表
+-- 補助基準表（完整欄位見 sql/schema.sql）
 create table aid_items (
-  item_code   text primary key,
-  category    text,
-  name        text,
-  max_amount  int,
-  min_years   numeric,
-  eligibility text,
-  assessment_required boolean,
-  notes       text
+  item_no               int primary key,
+  category              text,
+  name                  text,
+  amount_low_income     int,
+  amount_mid_low_income int,
+  amount_general        int,
+  full_subsidy          boolean,
+  min_years             numeric,
+  assessor              text,
+  rules                 text
 );
 ```
 
