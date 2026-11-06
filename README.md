@@ -30,6 +30,16 @@ uv run pytest
 * `docker compose up -d --wait`：在背景啟動 PostgreSQL + pgvector，等到可以連線才結束；第一次啟動會自動執行 `sql/schema.sql` 建表
 * `uv run pytest`：跑全部測試；資料庫沒開時，資料庫相關測試會自動略過
 
+### 匯入資料
+
+```bash
+uv run python -m ingest.parse_table
+```
+
+* 解析 `data/raw/tainan/` 的台南市版補助基準表，產出 `data/processed/aid_items.json` 並寫入資料庫
+* 驗證失敗的列寫在 `data/processed/aid_items_errors.json`
+* 可重複執行，不會產生重複資料；加 `--skip-db` 只產出 JSON
+
 ### 常用指令
 
 | 要做的事 | 指令 |

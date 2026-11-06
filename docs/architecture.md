@@ -88,7 +88,8 @@
       amount_mid_low_income: int | None
       amount_general: int | None       # 一般戶
       full_subsidy: bool               # 加註 ※：各身分皆全額補助
-      min_years: float | None          # 最低使用年限（年）
+      min_years: float | None          # 最低使用年限（年）；「不適用」「終身一次」時為 None
+      min_years_text: str              # 年限原文
       assessor: str | None             # 輔具評估人員：甲類／乙類
       rules: str                       # 補助對象與其他規定原文
   ```

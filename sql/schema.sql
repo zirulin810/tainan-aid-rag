@@ -27,7 +27,8 @@ create table if not exists aid_items (
     amount_mid_low_income  integer,              -- 中低收入戶
     amount_general         integer,              -- 一般戶
     full_subsidy           boolean not null default false,  -- 基準表加註 ※：各身分皆全額補助
-    min_years              numeric,              -- 最低使用年限（年）
+    min_years              numeric,              -- 最低使用年限（年）；非數字時為 null
+    min_years_text         text not null,        -- 年限原文，例如 3、不適用、終身一次
     assessor               text,                 -- 輔具評估人員：甲類／乙類／不需評估
     rules                  text                  -- 補助相關規定（補助對象、其他規定）原文
 );

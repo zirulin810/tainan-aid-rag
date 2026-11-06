@@ -6,12 +6,19 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "psycopg[binary]>=3.2",
+    "pydantic>=2.14.3",
 ]
 
 [dependency-groups]
 dev = [
     "pytest>=8.3",
 ]
+ingest = [
+    "pdfplumber>=0.11.10",
+]
+
+[tool.uv]
+default-groups = ["dev", "ingest"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
