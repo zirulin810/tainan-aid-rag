@@ -22,6 +22,13 @@ class AidItem(BaseModel):
     rules: str = Field(min_length=1)
 
     @model_validator(mode="after")
+    def check_name_parentheses(self) -> "AidItem":
+        # 名稱跨頁被截斷時，常會留下沒關上的括號
+        if self.name.count("(") != self.name.count(")"):
+            raise ValueError(f"名稱括號不成對，可能被截斷：{self.name!r}")
+        return self
+
+    @model_validator(mode="after")
     def check_min_years(self) -> "AidItem":
         if self.min_years is None and self.min_years_text not in NON_NUMERIC_MIN_YEARS:
             raise ValueError(f"無法辨識的最低使用年限：{self.min_years_text!r}")

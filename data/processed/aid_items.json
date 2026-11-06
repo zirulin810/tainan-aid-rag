@@ -1939,7 +1939,7 @@
   {
     "item_no": 150,
     "category": "住家家具及改裝組件",
-    "name": "居家無障礙修繕-改善流理台(單處)(新",
+    "name": "居家無障礙修繕-改善流理台(單處)(新增、改換)",
     "amount_low_income": 15000,
     "amount_mid_low_income": 11250,
     "amount_general": 7500,
@@ -2719,7 +2719,7 @@
   {
     "item_no": 210,
     "category": "矯具及義具",
-    "name": "義肢組件更換(踝離斷或膝下義肢)-美觀",
+    "name": "義肢組件更換(踝離斷或膝下義肢)-美觀泡棉",
     "amount_low_income": 4000,
     "amount_mid_low_income": 4000,
     "amount_general": 4000,

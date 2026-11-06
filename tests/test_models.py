@@ -32,6 +32,11 @@ def test_general_cannot_exceed_low_income():
         AidItem(**{**BASE, "amount_general": 9999})
 
 
+def test_truncated_name_with_open_parenthesis_rejected():
+    with pytest.raises(ValidationError, match="括號不成對"):
+        AidItem(**{**BASE, "name": "居家無障礙修繕-改善流理台(單處)(新"})
+
+
 def test_known_non_numeric_years_allowed():
     item = AidItem(**{**BASE, "min_years": None, "min_years_text": "終身一次"})
     assert item.min_years is None

@@ -36,14 +36,18 @@ def test_all_242_items_parsed_without_errors(parsed):
         (1, "推車-一般型", (6500, 6500, 6500), True, "3"),
         (4, "輪椅-非輕量化量產型", (3500, 2625, 1750), False, "3"),
         (240, "人工電子耳", (600000, 450000, 300000), False, "終身一次"),
+        # 名稱跨頁斷在下一頁沒有項次的列（agent 看圖複檢抓到）
+        (150, "居家無障礙修繕-改善流理台(單處)(新增、改換)", (15000, 11250, 7500), False, "10"),
+        (210, "義肢組件更換(踝離斷或膝下義肢)-美觀泡棉", None, None, None),
     ],
 )
 def test_spot_check_against_pdf(parsed, item_no, name, amounts, full_subsidy, years):
     item = parsed[0][item_no - 1]
     assert item.name == name
-    assert (item.amount_low_income, item.amount_mid_low_income, item.amount_general) == amounts
-    assert item.full_subsidy is full_subsidy
-    assert item.min_years_text == years
+    if amounts is not None:
+        assert (item.amount_low_income, item.amount_mid_low_income, item.amount_general) == amounts
+        assert item.full_subsidy is full_subsidy
+        assert item.min_years_text == years
 
 
 def test_shared_rules_attach_to_every_item_in_group(parsed):

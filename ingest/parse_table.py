@@ -98,6 +98,11 @@ def extract_rows(pdf_path: Path) -> list[RawRow]:
                         continue
 
                     if not item_no:
+                        # 跨頁接續列：上一頁最後一個項次的名稱、類別可能斷在這裡
+                        if rows:
+                            for col in (COL_CATEGORY, COL_NAME):
+                                if cells[col].strip():
+                                    rows[-1].cells[col] += cells[col]
                         if rules.strip() and group_head:
                             group_head.rules_lines.append(rules)
                         continue
