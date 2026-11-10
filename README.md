@@ -48,6 +48,16 @@ uv run python -m ingest.load_chunks
 * 要先跑上一個指令；第一次執行會下載 bge-m3 模型（約 2GB）
 * 每次整批取代，可重複執行；加 `--dry-run` 只切塊並輸出 `data/processed/chunks.json` 供檢查
 
+### 指令列問答
+
+```bash
+uv run python -m app.cli
+```
+
+* 要先在 `.env` 填 `ANTHROPIC_API_KEY`，模型是 Claude Haiku 5.5，按用量計費
+* Agent 有三個工具：`search_regulations`（混合檢索）、`lookup_aid_item`（查基準表）、`check_eligibility`（規則判斷）
+* 對話只存在記憶體，結束程式就消失
+
 ### 常用指令
 
 | 要做的事 | 指令 |

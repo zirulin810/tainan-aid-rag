@@ -9,6 +9,7 @@ dependencies = [
     "pgvector>=0.5.1",
     "psycopg[binary]>=3.2",
     "pydantic>=2.14.3",
+    "pydantic-ai-slim[anthropic]>=2.66.0",
     "sentence-transformers>=6.2.0",
 ]
 

@@ -1,0 +1,35 @@
+"""指令列問答：uv run python -m app.cli
+
+對話紀錄只存在這個程式的記憶體裡，結束就消失。
+"""
+
+import os
+import sys
+
+from app.config import load_dotenv
+from app.agent import Deps, agent
+from app.db import connect
+
+
+def main() -> None:
+    load_dotenv()
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        sys.exit("請先在 .env 設定 ANTHROPIC_API_KEY（到 https://console.anthropic.com 建立）")
+    history = []
+    with connect() as conn:
+        deps = Deps(conn=conn)
+        print("台南輔具補助問答（輸入空白行結束）")
+        while True:
+            try:
+                question = input("\n你：").strip()
+            except (EOFError, KeyboardInterrupt):
+                break
+            if not question:
+                break
+            result = agent.run_sync(question, deps=deps, message_history=history)
+            history = result.all_messages()
+            print(f"\n助理：{result.output}")
+
+
+if __name__ == "__main__":
+    main()
