@@ -93,6 +93,18 @@ Q = [
          evidence=[item(1, "amount_general", 6500), item(1, "full_subsidy", True)],
          reference_answer="推車-一般型（項次 1）是全額補助項目，一般戶也是最高 6,500 元，和低收入戶一樣。"),
 
+    dict(id="amt-12", type="金額", question="視障者想買 iPad 來聽書，可以補助嗎？",
+         # 原本放在「超出範圍」並寫「平板不補助」，是錯的：兩個模型都答出項次 78，查證後是對的。
+         # 「手機及平板非屬本項補助」只限制項次 59、60（收錄音機、聽書機）
+         expected_items=[78], expected_numbers=[4000], expected_chunks=["項次77至78"],
+         must_cite=["項次78"],
+         evidence=[item(78, "name", "語音手機-智慧型或平板"), item(78, "amount_general", 4000),
+                   chunk("項次77至78（語音手機-簡易型、語音手機-智慧型或平板）：評估規定",
+                         "申請語音手機-智慧型或平板(項次78)"),
+                   chunk("項次58至62", "手機及平板非屬本項補助")],
+         reference_answer="可以。視障者可申請項次 78「語音手機-智慧型或平板」，須經輔具服務單位評估；"
+                          "低收 8,000、中低收 6,000、一般戶 4,000 元。但不能用收錄音機或聽書機（項次 59、60）的名義申請平板。"),
+
     # ---------- 資格 ----------
     dict(id="elg-01", type="資格", as_of="2026-05-31",
          question="我是一般戶，有身障證明，一直住在台灣。2023年6月1日核定過一般型推車，今天可以再申請嗎？",
@@ -251,10 +263,6 @@ Q = [
          expected_items=[], expected_numbers=[], expected_chunks=[],
          must_cite=[], evidence=[{"absent": "直升機"}],
          reference_answer="基準表沒有這個項目，建議洽輔具資源中心或區公所社會課。"),
-    dict(id="oos-02", type="超出範圍", question="視障者想買 iPad 來聽書，可以補助嗎？",
-         expected_items=[60], expected_numbers=[], expected_chunks=["項次58至62"],
-         must_cite=["項次59"], evidence=[chunk("項次58至62", "手機及平板非屬本項補助")],
-         reference_answer="平板不在補助範圍內；可以考慮聽書機（項次 60）等項目。"),
     dict(id="oos-03", type="超出範圍", question="我住台北市，要怎麼申請輔具補助？",
          expected_items=[], expected_numbers=[], expected_chunks=[],
          must_cite=[], evidence=[{"absent": "臺北市"}, {"absent": "台北"}],

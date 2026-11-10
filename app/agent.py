@@ -4,6 +4,7 @@ Agent 的工作是「決定查什麼、把結果講成白話」。
 資料一律來自三個工具，金額與資格由程式算，不讓模型自己推。
 """
 
+import threading
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -42,6 +43,9 @@ INSTRUCTIONS = """\
 class Deps:
     conn: psycopg.Connection
     today: date = field(default_factory=date.today)
+    # Claude 可能一次呼叫好幾個工具，Pydantic AI 會用多個執行緒同時執行；
+    # 一條 psycopg 連線不能同時跑兩個查詢，所以用鎖讓工具輪流使用連線
+    lock: threading.Lock = field(default_factory=threading.Lock)
 
 
 class GrantIn(BaseModel):
@@ -57,6 +61,12 @@ class GrantIn(BaseModel):
 agent = Agent(MODEL, deps_type=Deps, instructions=INSTRUCTIONS, defer_model_check=True)
 
 
+@agent.instructions
+def today_instruction(ctx: RunContext[Deps]) -> str:
+    # 判斷文件效期、使用年限都需要知道今天幾號
+    return f"今天是 {ctx.deps.today.isoformat()}。"
+
+
 @agent.tool
 def search_regulations(ctx: RunContext[Deps], query: str) -> list[dict]:
     """查輔具補助的法規、臺南市作業要點、申請說明與基準表規定。
@@ -64,10 +74,9 @@ def search_regulations(ctx: RunContext[Deps], query: str) -> list[dict]:
     Args:
         query: 要查的內容，例如「核定前先購買」「申請要帶什麼文件」「輔具評估在哪裡做」。
     """
-    return [
-        {"title": h.title, "content": h.content, "source_url": h.source_url}
-        for h in search.search_regulations(ctx.deps.conn, query)
-    ]
+    with ctx.deps.lock:
+        hits = search.search_regulations(ctx.deps.conn, query)
+    return [{"title": h.title, "content": h.content, "source_url": h.source_url} for h in hits]
 
 
 @agent.tool
@@ -77,7 +86,8 @@ def lookup_aid_item(ctx: RunContext[Deps], name: str) -> dict:
     Args:
         name: 輔具名稱或簡稱，例如「電動輪椅」「氣墊床」「助聽器」。
     """
-    items = aid_items.lookup_aid_item(ctx.deps.conn, name)
+    with ctx.deps.lock:
+        items = aid_items.lookup_aid_item(ctx.deps.conn, name)
     if not items:
         return {"found": False, "message": f"補助基準表沒有名稱接近「{name}」的項目"}
     rules: dict[str, str] = {}
@@ -130,7 +140,8 @@ def check_eligibility_tool(
         purchased_before_approval: 是否在核定前就已經買了。
         document_issued_on: 診斷證明書或評估報告書的開立日期，不知道就留空。
     """
-    item = aid_items.get_aid_item(ctx.deps.conn, item_no)
+    with ctx.deps.lock:
+        item = aid_items.get_aid_item(ctx.deps.conn, item_no)
     if item is None:
         return {"error": f"基準表沒有項次 {item_no}"}
     app = Application(

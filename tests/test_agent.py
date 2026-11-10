@@ -75,3 +75,32 @@ def test_eligibility_tool_unknown_item(db):
     args = {"item_no": 999, "income": "一般戶", "has_disability_card": True,
             "days_in_country_last_year": 300}
     assert "error" in run(db, "check_eligibility", args)
+
+
+def test_parallel_tool_calls_share_connection_safely(db):
+    """模型一次呼叫多個工具時會平行執行，不能因為共用連線而出錯。"""
+    calls = [ToolCallPart("lookup_aid_item", {"name": n}) for n in ["電動輪椅", "氣墊床", "助聽器"]]
+    calls += [ToolCallPart("search_regulations", {"query": q}) for q in ["核定前先購買", "申請文件"]]
+
+    def fn(messages, info):
+        if len(messages) == 1:
+            return ModelResponse(parts=calls)
+        return ModelResponse(parts=[TextPart("完成")])
+
+    for _ in range(3):
+        with agent.override(model=FunctionModel(fn)):
+            result = agent.run_sync("問題", deps=Deps(conn=db))
+        returns = [p for m in result.all_messages() for p in m.parts if isinstance(p, ToolReturnPart)]
+        assert len(returns) == 5
+
+
+def test_instructions_include_today(db):
+    seen = {}
+
+    def fn(messages, info):
+        seen["instructions"] = messages[0].instructions
+        return ModelResponse(parts=[TextPart("完成")])
+
+    with agent.override(model=FunctionModel(fn)):
+        agent.run_sync("問題", deps=Deps(conn=db, today=date(2026, 11, 11)))
+    assert "今天是 2026-11-11" in seen["instructions"]
