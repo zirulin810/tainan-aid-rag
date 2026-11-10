@@ -33,3 +33,10 @@ create table if not exists aid_items (
     rules                  text                  -- 補助相關規定（補助對象、其他規定）原文
 );
 create index if not exists aid_items_name_trgm_idx on aid_items using gin (name gin_trgm_ops);
+
+-- 每月用量：只記題數與費用，不記任何對話內容
+create table if not exists usage_monthly (
+    month       text primary key,               -- 例：2026-11（臺灣時間）
+    questions   integer not null default 0,     -- 已回答的題數
+    cost_usd    numeric not null default 0      -- Claude API 費用估算（美元）
+);

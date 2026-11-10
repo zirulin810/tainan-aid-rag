@@ -9,7 +9,8 @@ import sys
 os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")  # 關掉 Pydantic AI 啟動時的廣告橫幅
 
 from app.config import load_dotenv
-from app.agent import Deps, agent
+from app import usage
+from app.agent import Deps, ask
 from app.db import connect
 
 
@@ -20,7 +21,9 @@ def main() -> None:
     history = []
     with connect() as conn:
         deps = Deps(conn=conn)
-        print("台南輔具補助問答（輸入空白行結束）")
+        used, cost = usage.get_usage(conn)
+        print(f"台南輔具補助問答（輸入空白行結束）｜本月已用 {used}/{usage.monthly_limit()} 題，"
+              f"約 ${cost:.2f}")
         while True:
             try:
                 question = input("\n你：").strip()
@@ -28,9 +31,8 @@ def main() -> None:
                 break
             if not question:
                 break
-            result = agent.run_sync(question, deps=deps, message_history=history)
-            history = result.all_messages()
-            print(f"\n助理：{result.output}")
+            answer, history = ask(deps, question, history)
+            print(f"\n助理：{answer}")
 
 
 if __name__ == "__main__":

@@ -4,6 +4,7 @@ Agent 的工作是「決定查什麼、把結果講成白話」。
 資料一律來自三個工具，金額與資格由程式算，不讓模型自己推。
 """
 
+import logging
 import threading
 from dataclasses import dataclass, field
 from datetime import date
@@ -12,10 +13,20 @@ import psycopg
 from pydantic import BaseModel, Field
 from pydantic_ai import Agent, RunContext
 
+from app import usage
 from app.tools import aid_items, search
 from app.tools.eligibility import Application, Income, PastGrant, check_eligibility
 
-MODEL = "anthropic:claude-haiku-5-5"
+# 2026-11-11 模型評估：Sonnet 5.5 答對 96%、Haiku 5.5 82%，見 eval/report.md
+MODEL = "anthropic:claude-sonnet-5-5"
+logger = logging.getLogger(__name__)
+
+# Sonnet 5.5 的安全分類器偶爾會誤判拒答（stop_reason = refusal）。
+# 開啟伺服器端備援：被拒答時 API 會在同一次呼叫裡自動改用其他模型回答
+MODEL_SETTINGS = {
+    "anthropic_betas": ["server-side-fallback-2026-07-01"],
+    "extra_body": {"fallbacks": "default"},
+}
 
 INSTRUCTIONS = """\
 你是「臺南市身心障礙者輔具費用補助」的問答助理，對象是一般民眾。
@@ -58,7 +69,8 @@ class GrantIn(BaseModel):
     claimed: bool = Field(True, description="是否已購買並請款")
 
 
-agent = Agent(MODEL, deps_type=Deps, instructions=INSTRUCTIONS, defer_model_check=True)
+agent = Agent(MODEL, deps_type=Deps, instructions=INSTRUCTIONS, model_settings=MODEL_SETTINGS,
+              defer_model_check=True)
 
 
 @agent.instructions
@@ -166,3 +178,27 @@ def check_eligibility_tool(
             for c in r.checks
         ],
     }
+
+
+def ask(deps: Deps, question: str, history: list | None = None) -> tuple[str, list]:
+    """對外的問答入口：先檢查本月題數上限，再呼叫 Claude，最後記下費用。
+
+    回傳（回答, 新的對話紀錄）。對話紀錄只回傳給呼叫端保存，這裡不存。
+    評估腳本直接呼叫 agent.run_sync，不經過這裡，所以不佔民眾的題數額度。
+    """
+    with deps.lock:
+        allowed = usage.reserve_question(deps.conn)
+    if not allowed:
+        return usage.LIMIT_MESSAGE, list(history or [])
+    try:
+        result = agent.run_sync(question, deps=deps, message_history=history)
+    except Exception as e:
+        # 額度用完、網路斷線、API 故障：退回題數，給民眾看得懂的訊息，不顯示技術細節
+        with deps.lock:
+            usage.release_question(deps.conn)
+        logger.error("Claude 呼叫失敗：%s: %s", type(e).__name__, e)
+        return usage.ERROR_MESSAGE, list(history or [])
+    cost = usage.estimate_cost(MODEL, result.usage.input_tokens, result.usage.output_tokens)
+    with deps.lock:
+        usage.record_cost(deps.conn, cost)
+    return result.output, result.all_messages()

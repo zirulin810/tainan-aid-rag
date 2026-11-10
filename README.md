@@ -54,7 +54,8 @@ uv run python -m ingest.load_chunks
 uv run python -m app.cli
 ```
 
-* 要先在 `.env` 填 `ANTHROPIC_API_KEY`，模型是 Claude Haiku 5.5，按用量計費
+* 要先在 `.env` 填 `ANTHROPIC_API_KEY`，模型是 Claude Sonnet 5.5（評估結果見 `eval/report.md`），按用量計費
+* 每月最多回答 100 題（`.env` 的 `MONTHLY_QUESTION_LIMIT` 可改），超過就回覆洽詢窗口，不再呼叫 Claude；只記題數與費用，不記內容
 * Agent 有三個工具：`search_regulations`（混合檢索）、`lookup_aid_item`（查基準表）、`check_eligibility`（規則判斷）
 * 對話只存在記憶體，結束程式就消失
 
