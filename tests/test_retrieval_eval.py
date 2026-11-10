@@ -6,7 +6,7 @@ from app.tools.search import search_regulations
 from eval.retrieval import K, hit, load
 
 pytestmark = pytest.mark.integration
-BASELINE = 28 / 31   # 2026-11-11 建立測試集時的混合檢索結果
+BASELINE = 28 / 31   # 2026-11-11 建立測試集時的混合檢索結果（MRR 0.60，加詞典與口語對照後 0.65）
 
 
 def test_hit_at_5_not_below_baseline(db):

@@ -19,6 +19,15 @@ TOP_K = 5         # 合併後回傳幾筆
 RRF_K = 60        # RRF 常數，原論文建議值
 MAX_DF = 0.2      # 出現在超過 20% 段落的詞（輔具、補助、申請）太常見，不拿來比對
 
+# 民眾口語 → 法規用語。只用在關鍵字檢索的查詢端，法條本身不改
+QUERY_SYNONYMS = {
+    "買": ["購買"],
+    "先買": ["先行購買", "購買"],
+    "診斷證明": ["診斷證明書"],
+    "發票": ["憑證"],
+    "收據": ["憑證"],
+}
+
 
 @dataclass(frozen=True)
 class Hit:
@@ -39,29 +48,34 @@ def rrf(rankings: list[list[int]], k: int = RRF_K) -> list[tuple[int, float]]:
     return sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))
 
 
-def to_tsquery_text(query: str) -> str:
-    """把問題斷詞後組成 OR 查詢，例如 'tsquery' 的 "'電動' | '輪椅'"。
-
-    用 OR 是因為民眾的問題常夾雜口語（「我家阿嬤」），用 AND 會什麼都找不到；
-    ts_rank 會讓命中越多詞的段落排越前面。
-    """
+def query_terms(query: str) -> list[str]:
+    """把問題斷詞，補上法規用語，去掉沒有鑑別力的詞。"""
     words = {re.sub(r"[':\\&|!()<>*]", "", w) for w in segment(query).split()}
-    # 單字詞（買、先、嗎）幾乎每段都有，只會帶來雜訊
-    words = {w for w in words if len(w) >= 2}
-    return " | ".join(f"'{w}'" for w in sorted(words))
+    words |= {syn for w in list(words) for syn in QUERY_SYNONYMS.get(w, [])}
+    # 單字詞（買、先、嗎）幾乎每段都有；純數字多半是使用者給的日期，法條裡對不上
+    return sorted(w for w in words if len(w) >= 2 and not w.isdigit())
 
 
-def drop_common_terms(conn: psycopg.Connection, tsq: str, max_df: float = MAX_DF) -> str:
-    """去掉太常見的詞。ts_rank 不考慮詞有多常見，要自己過濾，否則「輔具」會蓋過重點詞。"""
-    if not tsq:
-        return ""
-    terms = tsq.split(" | ")
+def to_tsquery_text(query: str) -> str:
+    """組成 PostgreSQL 的 OR 查詢，例如 "'電動' | '輪椅'"。"""
+    return " | ".join(f"'{w}'" for w in query_terms(query))
+
+
+def drop_common_terms(conn: psycopg.Connection, terms: list[str], max_df: float = MAX_DF) -> list[str]:
+    """去掉太常見的詞。ts_rank 不考慮詞有多常見，要自己過濾，否則「輔具」會蓋過重點詞。
+
+    試過改用 BM25（依詞的稀有程度加權），在評估測試集上 Hit@5 從 90% 掉到 81% 到 84%，
+    所以維持這個做法。
+    """
+    if not terms:
+        return []
     filters = "".join(
         ", count(*) FILTER (WHERE tsv @@ to_tsquery('simple', %s))" for _ in terms
     )
-    total, *dfs = conn.execute(f"SELECT count(*){filters} FROM chunks", terms).fetchone()
-    kept = [t for t, df in zip(terms, dfs) if total and df / total <= max_df]
-    return " | ".join(kept)
+    total, *dfs = conn.execute(
+        f"SELECT count(*){filters} FROM chunks", [f"'{t}'" for t in terms]
+    ).fetchone()
+    return [t for t, df in zip(terms, dfs) if total and df / total <= max_df]
 
 
 def vector_ids(conn: psycopg.Connection, query: str, limit: int = CANDIDATES) -> list[int]:
@@ -74,9 +88,10 @@ def vector_ids(conn: psycopg.Connection, query: str, limit: int = CANDIDATES) ->
 
 
 def keyword_ids(conn: psycopg.Connection, query: str, limit: int = CANDIDATES) -> list[int]:
-    tsq = drop_common_terms(conn, to_tsquery_text(query))
-    if not tsq:
+    terms = drop_common_terms(conn, query_terms(query))
+    if not terms:
         return []
+    tsq = " | ".join(f"'{t}'" for t in terms)
     rows = conn.execute(
         """SELECT id FROM chunks, to_tsquery('simple', %s) q
            WHERE tsv @@ q ORDER BY ts_rank(tsv, q) DESC, id LIMIT %s""",

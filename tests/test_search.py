@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.tools.search import rrf, search_regulations, to_tsquery_text
+from app.tools.search import query_terms, rrf, search_regulations, to_tsquery_text
 
 
 def test_rrf_rewards_items_in_both_lists():
@@ -46,3 +46,13 @@ def test_hits_have_source(db):
     hits = search_regulations(db, "申請要準備哪些文件")
     assert len(hits) == 5
     assert all(h.source_url.startswith("http") for h in hits)
+
+
+def test_query_terms_add_legal_synonyms():
+    terms = query_terms("我已經先買了輪椅，可以拿發票申請嗎")
+    assert {"先行購買", "購買", "憑證"} <= set(terms)
+
+
+def test_query_terms_drop_dates():
+    assert "2026" not in query_terms("我的診斷證明是2026年7月1日開的")
+    assert "診斷證明書" in query_terms("我的診斷證明是2026年7月1日開的")
