@@ -58,6 +58,16 @@ uv run python -m app.cli
 * Agent 有三個工具：`search_regulations`（混合檢索）、`lookup_aid_item`（查基準表）、`check_eligibility`（規則判斷）
 * 對話只存在記憶體，結束程式就消失
 
+### 評估
+
+```bash
+uv run python -m eval.retrieval --compare
+```
+
+* 測試題在 `eval/questions.jsonl`（由 `eval/build_questions.py` 產生），共 45 題，分金額、資格、流程、文件、超出範圍五類
+* 每題都附上依據，`tests/test_eval_set.py` 會逐一對照原始資料
+* 這個指令計算檢索的 Hit@5，不呼叫 LLM，不花錢
+
 ### 常用指令
 
 | 要做的事 | 指令 |
