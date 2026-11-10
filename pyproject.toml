@@ -5,8 +5,11 @@ description = "台南輔具補助 RAG 問答助理"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "jieba>=0.42.1",
+    "pgvector>=0.5.1",
     "psycopg[binary]>=3.2",
     "pydantic>=2.14.3",
+    "sentence-transformers>=6.2.0",
 ]
 
 [dependency-groups]
@@ -23,6 +26,10 @@ default-groups = ["dev", "ingest"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+filterwarnings = [
+    # jieba 套件內部的舊式字串跳脫，與本專案無關（編譯時發出，無法用模組名稱過濾）
+    "ignore:invalid escape sequence:SyntaxWarning",
+]
 markers = [
     "integration: 需要本機 PostgreSQL（docker compose up -d）",
 ]

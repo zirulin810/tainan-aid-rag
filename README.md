@@ -40,6 +40,14 @@ uv run python -m ingest.parse_table
 * 驗證失敗的列寫在 `data/processed/aid_items_errors.json`
 * 可重複執行，不會產生重複資料；加 `--skip-db` 只產出 JSON
 
+```bash
+uv run python -m ingest.load_chunks
+```
+
+* 把法規、台南市要點、申請說明、基準表規定切塊，用 bge-m3 轉向量、jieba 斷詞後寫入 `chunks`
+* 要先跑上一個指令；第一次執行會下載 bge-m3 模型（約 2GB）
+* 每次整批取代，可重複執行；加 `--dry-run` 只切塊並輸出 `data/processed/chunks.json` 供檢查
+
 ### 常用指令
 
 | 要做的事 | 指令 |

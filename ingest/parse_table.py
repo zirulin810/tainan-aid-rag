@@ -19,6 +19,7 @@ import pdfplumber
 from pydantic import ValidationError
 
 from app.models import AidItem
+from ingest.chunking import join_broken_lines
 
 PDF_PATH = Path("data/raw/tainan/身心障礙者輔具費用補助基準表1120101.pdf")
 OUT_DIR = Path("data/processed")
@@ -27,7 +28,6 @@ OUT_DIR = Path("data/processed")
 COL_CATEGORY, COL_NO, COL_NAME, COL_LOW, COL_MID, COL_GENERAL, COL_YEARS, COL_ASSESSOR, COL_RULES = range(9)
 
 HEADER_RULES = "補助相關規定"
-ENUM_LINE = re.compile(r"^\s*([一二三四五六七八九十]+、|[（(]\s*[一二三四五六七八九十]+\s*[）)])")
 
 
 @dataclass
@@ -45,16 +45,7 @@ def squash(text: str | None) -> str:
 
 def join_rules(lines: list[str]) -> str:
     """PDF 會在句子中間斷行；接回去，只在「一、」「(一)」等條列開頭保留換行。"""
-    out: list[str] = []
-    for line in "\n".join(lines).split("\n"):
-        line = line.strip()
-        if not line:
-            continue
-        if out and not ENUM_LINE.match(line):
-            out[-1] += line
-        else:
-            out.append(line)
-    return "\n".join(out)
+    return join_broken_lines("\n".join(lines))
 
 
 def parse_int(text: str) -> int:
