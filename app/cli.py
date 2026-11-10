@@ -6,6 +6,8 @@
 import os
 import sys
 
+os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")  # 關掉 Pydantic AI 啟動時的廣告橫幅
+
 from app.config import load_dotenv
 from app.agent import Deps, agent
 from app.db import connect

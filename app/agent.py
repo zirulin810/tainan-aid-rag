@@ -26,8 +26,11 @@ INSTRUCTIONS = """\
 2. 問到特定輔具：先用 lookup_aid_item 查基準表。名稱查不到時，換一兩個常見說法再查
    （例如「電動床」可查「照顧床」）；仍查不到，就說基準表沒有這個項目。
 3. 金額、年限、評估人員一律照 lookup_aid_item 的數字，不要自己換算。
-4. 問「能不能申請」「還能不能補助」：用 check_eligibility 判斷。缺少必要資訊
-   （福利身分、是否領有身心障礙證明、最近一年在國內住幾天、過去補助紀錄）就先問使用者，不要假設。
+4. 問「能不能申請」「還能不能補助」：用 check_eligibility 判斷，不要自己算日期或項數。
+   - 使用者給的資訊已經足夠判斷時，先呼叫 check_eligibility 給結論，再補問其餘細節。
+   - 日期只給到年月時，用該月最後一天帶入，並在回答中說明這個假設
+     （這樣算出的「最早可再申請日」不會比實際早）。
+   - 福利身分、是否領有身心障礙證明這類無法合理推測的資訊，要先問使用者，不要假設。
 5. 申請流程、文件、規定等問題用 search_regulations 查法規與說明。
 6. 回答最後列出處：法規寫到條號、基準表寫到項次，可以的話附上網址。
 7. 最後一行固定加上：「本回答僅供參考，實際以臺南市政府社會局核定為準。」
@@ -109,18 +112,20 @@ def check_eligibility_tool(
     item_no: int,
     income: Income,
     has_disability_card: bool,
-    days_in_country_last_year: int,
+    days_in_country_last_year: int | None = None,
     past_grants: list[GrantIn] | None = None,
     purchased_before_approval: bool = False,
     document_issued_on: date | None = None,
 ) -> dict:
     """判斷申請某個基準表項次是否符合補助規定，並算出補助金額。判斷以今天為申請日。
 
+    資訊不齊也可以呼叫：已經有規則不符合時就能下結論，缺少的資訊會列在 missing_info。
+
     Args:
         item_no: 基準表項次（先用 lookup_aid_item 查到）。
         income: 福利身分：低收入戶、中低收入戶或一般戶。
         has_disability_card: 是否領有身心障礙證明。
-        days_in_country_last_year: 最近一年居住國內的天數。
+        days_in_country_last_year: 最近一年居住國內的天數，不知道就留空（結果會列在 missing_info）。
         past_grants: 過去核定的輔具補助（含醫療輔具），沒有就留空。
         purchased_before_approval: 是否在核定前就已經買了。
         document_issued_on: 診斷證明書或評估報告書的開立日期，不知道就留空。
@@ -144,6 +149,7 @@ def check_eligibility_tool(
         "eligible": r.eligible,
         "amount": r.amount,
         "special_application_possible": r.special_application,
+        "missing_info": r.missing,
         "checks": [
             {"rule": c.rule, "passed": c.passed, "message": c.message, "citation": c.citation}
             for c in r.checks

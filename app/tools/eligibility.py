@@ -58,7 +58,7 @@ class Application:
     apply_on: date
     income: Income
     has_disability_card: bool
-    days_in_country_last_year: int
+    days_in_country_last_year: int | None = None   # 不知道時為 None，該條規則列為資訊不足
     purchased_before_approval: bool = False
     document_issued_on: date | None = None   # 診斷證明書或評估報告書開立日；未提供則不檢查
 
@@ -81,6 +81,7 @@ class EligibilityResult:
     amount: int | None              # 符合時的最高補助金額
     checks: list[Check] = field(default_factory=list)
     special_application: bool = False   # 不符合但可依第 8 條提專案申請
+    missing: list[str] = field(default_factory=list)   # 資訊不足、還無法判斷的項目
 
     @property
     def failed(self) -> list[Check]:
@@ -119,7 +120,9 @@ def amount_for(item: AidItem, income: Income) -> int:
     }[income]
 
 
-def check_residency(app: Application) -> Check:
+def check_residency(app: Application) -> Check | None:
+    if app.has_disability_card and app.days_in_country_last_year is None:
+        return None
     ok = app.has_disability_card and app.days_in_country_last_year > MIN_DAYS_IN_COUNTRY
     if not app.has_disability_card:
         msg = "需領有身心障礙證明"
@@ -195,17 +198,21 @@ SPECIAL_APPLICATION_RULES = {"使用年限", "二年度項數", "補助對象"}
 def check_eligibility(item: AidItem, app: Application,
                       history: list[PastGrant] | None = None) -> EligibilityResult:
     history = history or []
-    checks = [
-        check_residency(app),
+    missing = []
+    residency = check_residency(app)
+    if residency is None:
+        missing.append("最近一年居住國內的天數（第6條：需超過 183 日）")
+    checks = [c for c in (
+        residency,
         check_prior_approval(app),
         check_min_years(item, app, history),
         check_item_count(app, history),
-    ]
-    if (doc := check_document(app)) is not None:
-        checks.append(doc)
+        check_document(app),
+    ) if c is not None]
 
     failed = {c.rule for c in checks if not c.passed}
-    eligible = not failed
+    # 已經有不符合的規則就能下結論；全部通過但有缺資訊時，還不能說符合
+    eligible = not failed and not missing
     # 先買才申請不能補救；其餘只要都屬可專案申請的規則，就提示第 8 條
     special = bool(failed) and failed <= SPECIAL_APPLICATION_RULES
     return EligibilityResult(
@@ -215,4 +222,5 @@ def check_eligibility(item: AidItem, app: Application,
         amount=amount_for(item, app.income) if eligible else None,
         checks=checks,
         special_application=special,
+        missing=missing,
     )

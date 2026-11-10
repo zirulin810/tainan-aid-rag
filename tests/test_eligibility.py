@@ -69,6 +69,20 @@ def test_no_disability_card_fails():
     assert "需領有身心障礙證明" in r.failed[0].message
 
 
+def test_unknown_days_is_missing_not_failed():
+    r = check_eligibility(STROLLER, app_(days_in_country_last_year=None))
+    assert not r.eligible and r.failed == [] and r.amount is None
+    assert "183" in r.missing[0]
+
+
+def test_unknown_days_still_reports_other_failures():
+    h = [PastGrant(date(2024, 3, 31), item_no=1)]
+    r = check_eligibility(STROLLER, app_(date(2026, 11, 11), days_in_country_last_year=None), h)
+    assert failed_rules(r) == {"使用年限"}
+    assert "2027-03-31 起才能再申請" in r.failed[0].message
+    assert r.missing
+
+
 # ---------- 第 16 條 事前申請 ----------
 
 def test_purchased_before_approval_not_special():
