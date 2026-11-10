@@ -9,6 +9,8 @@ LLM 只負責把民眾的話整理成這裡的輸入，以及把結果講成白�
 - 第 16 條：核定前先買不補助（事前申請制）
 - 第 7 條第 3 項後段：同一項目於最低使用年限內不得重複補助
 - 第 7 條第 3、4 項：每人每二年度以 4 項為原則，醫療輔具併計，移轉或回收再利用不計
+  「二年度」依新北市輔具資源中心常見問答：去年加今年共 4 項，
+  核定後沒有購買、請款的不計入（https://atrc.aihsin.ntpc.gov.tw/NewsInfo/6）
 - 第 3 條：依福利身分決定補助金額
 - 第 9 條：診斷證明書或評估報告書須在 3 個月內
 - 第 8 條：年限未到或超過項數，可改提專案申請
@@ -46,6 +48,7 @@ class PastGrant:
     item_no: int | None = None   # 基準表項次；醫療輔具沒有項次時為 None
     medical: bool = False        # 醫療輔具補助（第 7 條第 4 項，併計項數）
     recycled: bool = False       # 移轉或回收再利用的輔具（第 7 條第 3 項但書，不計項數）
+    claimed: bool = True         # 已購買並請款；核定後沒買、沒請款的不計項數
 
 
 @dataclass(frozen=True)
@@ -157,10 +160,10 @@ def check_min_years(item: AidItem, app: Application, history: list[PastGrant]) -
 
 
 def check_item_count(app: Application, history: list[PastGrant]) -> Check:
-    """每二年度 4 項：以「當年度與前一年度」核定的項目計算，這次申請算第幾項。"""
+    """每二年度 4 項：去年加今年核定且已請款的項目，這次申請算第幾項。"""
     citation = f"{LAW}第7條第3項、第4項"
     years = {app.apply_on.year, app.apply_on.year - 1}
-    counted = [g for g in history if g.approved_on.year in years and not g.recycled]
+    counted = [g for g in history if g.approved_on.year in years and g.claimed and not g.recycled]
     n = len(counted)
     span = f"{app.apply_on.year - 1} 至 {app.apply_on.year} 年度"
     if n >= MAX_ITEMS_PER_TWO_YEARS:

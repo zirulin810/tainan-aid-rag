@@ -143,6 +143,12 @@ def test_recycled_aids_not_counted():
     assert check_eligibility(STROLLER, app_(), h).eligible
 
 
+def test_unclaimed_grants_not_counted():
+    # 新北市輔具中心常見問答：沒有購買、請款，不算進額度
+    h = grants(3) + grants(1, claimed=False)
+    assert check_eligibility(STROLLER, app_(), h).eligible
+
+
 def test_count_window_starts_jan1_of_previous_year():
     # 2026 年申請：2025/1/1 算入，2024/12/31 不算
     assert not check_eligibility(STROLLER, app_(), grants(4, on=date(2025, 1, 1))).eligible
