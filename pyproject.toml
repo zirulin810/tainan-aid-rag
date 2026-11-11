@@ -5,16 +5,21 @@ description = "台南輔具補助 RAG 問答助理"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "fastapi>=0.162.4",
     "jieba>=0.42.1",
     "pgvector>=0.5.1",
+    "psycopg-pool>=3.3.3",
     "psycopg[binary]>=3.2",
     "pydantic>=2.14.3",
     "pydantic-ai-slim[anthropic]>=2.66.0",
     "sentence-transformers>=6.2.0",
+    "slowapi>=0.1.10",
+    "uvicorn[standard]>=0.54.0",
 ]
 
 [dependency-groups]
 dev = [
+    "httpx>=0.28.1",
     "pytest>=8.3",
 ]
 ingest = [

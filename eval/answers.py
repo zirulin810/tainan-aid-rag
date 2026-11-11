@@ -25,6 +25,8 @@ from pathlib import Path
 from pydantic import BaseModel, Field
 from pydantic_ai import Agent, NativeOutput
 
+from app.citations import articles_in, items_in
+
 QUESTIONS = Path("eval/questions.jsonl")
 RESULTS = Path("eval/results")
 JUDGE_MODEL = "anthropic:claude-opus-5-5"
@@ -51,31 +53,6 @@ def numbers_in(text: str) -> set[int]:
     for m in re.finditer(r"(\d+)萬(\d+)?", t):
         found.add(int(m.group(1)) * 10000 + int(m.group(2) or 0))
     found |= {int(n) for n in re.findall(r"\d+", t)}
-    return found
-
-
-def items_in(text: str) -> set[int]:
-    """抓出提到的基準表項次：「項次 14」「項次 14、15」「項次 123 至 127」「基準表第 121 項」。
-
-    「第 7 條第 3 項」的「第 3 項」是法條的項，不是基準表項次，所以前面接「條」的不算。
-    """
-    found = set()
-    t = _compact(text)
-    lists = [m.group(1) for m in re.finditer(r"項次([\d、,，至到\-~～和及與]+)", t)]
-    lists += [m.group(1) for m in re.finditer(r"(?<!條)第(\d+)項", t)]
-    for lst in lists:
-        for a, b in re.findall(r"(\d+)(?:[至到\-~～](\d+))?", lst):
-            lo, hi = int(a), int(b or a)
-            if hi - lo <= 40:
-                found |= set(range(lo, hi + 1))
-    return found
-
-
-def articles_in(text: str) -> set[int]:
-    """抓出提到的法條：「第 16 條」「第 6、7、8 條」。"""
-    found = set()
-    for m in re.finditer(r"第([\d、,，和及與]+)條", _compact(text)):
-        found |= {int(n) for n in re.findall(r"\d+", m.group(1))}
     return found
 
 

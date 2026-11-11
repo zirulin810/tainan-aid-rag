@@ -59,6 +59,17 @@ uv run python -m app.cli
 * Agent 有三個工具：`search_regulations`（混合檢索）、`lookup_aid_item`（查基準表）、`check_eligibility`（規則判斷）
 * 對話只存在記憶體，結束程式就消失
 
+### 後端 API
+
+```bash
+uv run uvicorn app.main:app --port 8000
+```
+
+* `POST /api/chat`：body 為 `{"messages": [{"role": "user", "content": "問題"}]}`，用 SSE 串流回傳 `token`、`done`（附出處）或 `error` 事件
+* `GET /api/health`：健康檢查
+* 防護：民眾每則最多 500 字、最多 10 輪；CORS 只允許 `ALLOWED_ORIGINS`；同一 IP 每分鐘 10 題；每月題數上限
+* 日誌只記延遲、token 數與費用，不記對話內容
+
 ### 評估
 
 ```bash
