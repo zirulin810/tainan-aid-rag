@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>懸浮球開發頁</title>
+</head>
+<body style="font-family: system-ui; padding: 24px; line-height: 1.7">
+  <h1>懸浮球開發頁</h1>
+  <p>開發時用：直接載入原始碼，改檔案會自動更新。右下角就是懸浮球。</p>
+  <p>要先啟動後端：<code>uv run uvicorn app.main:app --port 8000</code></p>
+  <tainan-aid-chat api="http://localhost:8000"></tainan-aid-chat>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

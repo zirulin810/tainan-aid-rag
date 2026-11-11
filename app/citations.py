@@ -53,17 +53,58 @@ def _mentioned(title: str, answer: str, articles: set[int], items: set[int]) -> 
     return False
 
 
+def format_numbers(nums: set[int]) -> str:
+    """{14, 15, 16, 17, 18, 21} → 「14至18、21」"""
+    out, run = [], []
+    for n in sorted(nums):
+        if run and n == run[-1] + 1:
+            run.append(n)
+            continue
+        if run:
+            out.append(f"{run[0]}至{run[-1]}" if len(run) > 2 else "、".join(map(str, run)))
+        run = [n]
+    if run:
+        out.append(f"{run[0]}至{run[-1]}" if len(run) > 2 else "、".join(map(str, run)))
+    return "、".join(out)
+
+
 def pick_citations(answer: str, tool_results: list[tuple[str, object]]) -> list[dict]:
-    """從工具結果挑出回答有提到的出處，回傳 [{title, url}]，不重複。"""
+    """從工具結果挑出回答有提到的出處，回傳 [{title, url}]。
+
+    同一份文件合併成一筆，例如「基準表 項次14至21」「輔具費用補助辦法 第14、16條」，
+    避免出處清單比回答還長。
+    """
     articles, items = articles_in(answer), items_in(answer)
-    out: dict[str, str] = {}
+    aid_items: set[int] = set()
+    grouped: dict[tuple[str, str], list[str]] = {}   # (文件名, 網址) → 條號或點次
+    others: dict[str, str] = {}
+
     for tool, result in tool_results:
         if tool == "search_regulations" and isinstance(result, list):
             for hit in result:
-                if _mentioned(hit["title"], answer, articles, items):
-                    out.setdefault(hit["title"], hit["source_url"])
+                title, url = hit["title"], hit["source_url"]
+                if not _mentioned(title, answer, articles, items):
+                    continue
+                if m := re.search(r"項次(\d+)(?:至(\d+))?", title):
+                    lo, hi = int(m.group(1)), int(m.group(2) or m.group(1))
+                    aid_items |= items & set(range(lo, hi + 1))
+                elif m := re.match(r"(.+?) (第[\d一二三四五六七八九十]+[條點])$", title):
+                    parts = grouped.setdefault((m.group(1), url), [])
+                    if m.group(2) not in parts:
+                        parts.append(m.group(2))
+                else:
+                    others.setdefault(title, url)
         elif tool == "lookup_aid_item" and isinstance(result, dict) and result.get("found"):
-            for it in result["items"]:
-                if it["item_no"] in items:
-                    out.setdefault(f"{AID_TABLE_NAME} 項次{it['item_no']} {it['name']}", AID_TABLE_URL)
-    return [{"title": t, "url": u} for t, u in out.items()]
+            aid_items |= {it["item_no"] for it in result["items"]} & items
+
+    out = []
+    if aid_items:
+        out.append({"title": f"{AID_TABLE_NAME} 項次{format_numbers(aid_items)}", "url": AID_TABLE_URL})
+    for (doc, url), parts in grouped.items():
+        nums = [p[1:-1] for p in parts]                  # 「第16條」→「16」
+        if all(n.isdigit() for n in nums):
+            nums.sort(key=int)
+        unit = parts[0][-1]
+        out.append({"title": f"{doc} 第{'、'.join(nums)}{unit}", "url": url})
+    out += [{"title": t, "url": u} for t, u in others.items()]
+    return out

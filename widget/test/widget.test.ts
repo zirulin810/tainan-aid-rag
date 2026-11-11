@@ -1,0 +1,148 @@
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { TainanAidChat } from "../src/widget";
+
+beforeAll(() => {
+  if (!customElements.get("tainan-aid-chat")) customElements.define("tainan-aid-chat", TainanAidChat);
+});
+
+afterEach(() => {
+  document.body.innerHTML = "";
+  vi.unstubAllGlobals();
+});
+
+function sseResponse(events: [string, object][]): Response {
+  const text = events.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join("");
+  const bytes = new TextEncoder().encode(text);
+  const body = new ReadableStream({
+    start(c) {
+      // 分成好幾段送，模擬串流
+      for (let i = 0; i < bytes.length; i += 7) c.enqueue(bytes.slice(i, i + 7));
+      c.close();
+    },
+  });
+  return new Response(body, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+}
+
+function mount(): TainanAidChat {
+  const el = document.createElement("tainan-aid-chat") as TainanAidChat;
+  el.setAttribute("api", "https://api.example.com/");
+  document.body.append(el);
+  return el;
+}
+
+function one(el: TainanAidChat, selector: string): HTMLElement {
+  return el.shadowRoot!.querySelector(selector) as HTMLElement;
+}
+
+function all(el: TainanAidChat, selector: string): HTMLElement[] {
+  return Array.from(el.shadowRoot!.querySelectorAll(selector)) as HTMLElement[];
+}
+
+function sentMessages(fetchMock: ReturnType<typeof vi.fn>, call = 0) {
+  return JSON.parse(fetchMock.mock.calls[call][1].body).messages;
+}
+
+describe("懸浮球", () => {
+  it("一開始只有球，點了才打開對話框", () => {
+    const el = mount();
+    expect(one(el, ".panel").hidden).toBe(true);
+    one(el, ".ball").click();
+    expect(one(el, ".panel").hidden).toBe(false);
+    expect(one(el, ".ball").getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("串流回答逐段顯示，結束後附出處", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(sseResponse([
+      ["token", { text: "**最高 25,000 元**" }],
+      ["token", { text: "（項次 14）" }],
+      ["done", { citations: [{ title: "基準表 項次14 電動輪椅-基礎型", url: "https://sab.tainan.gov.tw/x" }] }],
+    ]));
+    vi.stubGlobal("fetch", fetchMock);
+    const el = mount();
+    await el.ask("電動輪椅補助多少");
+
+    expect(fetchMock.mock.calls[0][0]).toBe("https://api.example.com/api/chat");
+    expect(sentMessages(fetchMock)).toEqual([{ role: "user", content: "電動輪椅補助多少" }]);
+
+    const bot = all(el, ".msg.bot").at(-1)!;
+    expect(bot.querySelector("strong")!.textContent).toBe("最高 25,000 元");
+    const link = bot.querySelector(".sources a") as HTMLAnchorElement;
+    expect(link.textContent).toBe("基準表 項次14 電動輪椅-基礎型");
+    expect(link.target).toBe("_blank");
+  });
+
+  it("第二題會帶上第一輪的問答當上下文", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(sseResponse([["token", { text: "25,000 元" }], ["done", { citations: [] }]]))
+      .mockResolvedValueOnce(sseResponse([["token", { text: "30,000 元" }], ["done", { citations: [] }]]));
+    vi.stubGlobal("fetch", fetchMock);
+    const el = mount();
+    await el.ask("基礎型多少");
+    await el.ask("那進階型呢");
+    expect(sentMessages(fetchMock, 1)).toEqual([
+      { role: "user", content: "基礎型多少" },
+      { role: "assistant", content: "25,000 元" },
+      { role: "user", content: "那進階型呢" },
+    ]);
+  });
+
+  it("問太快被限流時顯示好懂的訊息", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("", { status: 429 })));
+    const el = mount();
+    await el.ask("問題");
+    expect(one(el, ".msg.error").textContent).toContain("等一分鐘");
+  });
+
+  it("網路斷線時顯示好懂的訊息", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    const el = mount();
+    await el.ask("問題");
+    expect(one(el, ".msg.error").textContent).toContain("連不上");
+  });
+
+  it("後端回 error 事件時顯示訊息，且這題不列入上下文", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(sseResponse([["error", { message: "服務暫時無法使用" }]]))
+      .mockResolvedValueOnce(sseResponse([["done", { citations: [] }]]));
+    vi.stubGlobal("fetch", fetchMock);
+    const el = mount();
+    await el.ask("第一題");
+    expect(one(el, ".msg.error").textContent).toBe("服務暫時無法使用");
+    await el.ask("第二題");
+    expect(sentMessages(fetchMock, 1)).toHaveLength(1);
+  });
+
+  it("出處只接受 http 網址", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(sseResponse([
+      ["token", { text: "回答" }],
+      ["done", { citations: [{ title: "壞連結", url: "javascript:alert(1)" }] }],
+    ])));
+    const el = mount();
+    await el.ask("問題");
+    expect(one(el, ".sources")).toBeNull();
+  });
+
+  it("使用者輸入的文字不會被當成 HTML", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(sseResponse([["done", { citations: [] }]])));
+    const el = mount();
+    await el.ask("<img src=x onerror=alert(1)>");
+    expect(one(el, ".msg.user").innerHTML).not.toContain("<img");
+  });
+
+  it("超過 500 字會被截斷", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(sseResponse([["done", { citations: [] }]]));
+    vi.stubGlobal("fetch", fetchMock);
+    const el = mount();
+    await el.ask("字".repeat(600));
+    expect(sentMessages(fetchMock)[0].content).toHaveLength(500);
+  });
+
+  it("點建議問題就直接發問", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(sseResponse([["done", { citations: [] }]]));
+    vi.stubGlobal("fetch", fetchMock);
+    const el = mount();
+    all(el, ".chip")[0].click();
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(sentMessages(fetchMock)[0].content).toBe("電動輪椅最多補助多少？");
+  });
+});

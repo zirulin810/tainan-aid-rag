@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>懸浮球嵌入測試</title>
+  <style>
+    /* 故意寫一些很強勢的全站樣式，確認 Shadow DOM 把懸浮球保護起來 */
+    * { font-family: serif !important; color: #8a2be2; }
+    button { background: hotpink; border-radius: 0; }
+    body { padding: 24px; line-height: 1.7; }
+  </style>
+</head>
+<body>
+  <h1>模擬東光網站</h1>
+  <p>這頁只用一行 script 載入打包後的 widget.js，跟正式嵌入的方式一樣。</p>
+  <button>網站原本的按鈕</button>
+  <script src="widget.js" data-api="http://localhost:8000" defer></script>
+</body>
+</html>

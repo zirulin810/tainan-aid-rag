@@ -70,6 +70,21 @@ uv run uvicorn app.main:app --port 8000
 * 防護：民眾每則最多 500 字、最多 10 輪；CORS 只允許 `ALLOWED_ORIGINS`；同一 IP 每分鐘 10 題；每月題數上限
 * 日誌只記延遲、token 數與費用，不記對話內容
 
+### 懸浮球（前端）
+
+```bash
+cd widget
+npm install
+npm run dev       # 開發頁 http://localhost:5173，直接載入原始碼
+npm test          # 單元測試
+npm run build     # 打包成 dist/widget.js
+npm run preview   # 打包後的嵌入測試頁 http://localhost:5173/demo.html
+```
+
+* 嵌入方式：網站加一行 `<script src="widget.js" data-api="後端網址" defer></script>`
+* Web Component 加 Shadow DOM，網站的樣式不會影響懸浮球，懸浮球也不會影響網站
+* 對話只存在瀏覽器記憶體，重新整理就消失
+
 ### 評估
 
 ```bash

@@ -74,7 +74,7 @@ def test_stream_tokens_then_done_with_citations(client, db):
     assert "".join(tokens).startswith("電動輪椅-基礎型（項次 14）")
     assert evs[-1][0] == "done"
     titles = [c["title"] for c in evs[-1][1]["citations"]]
-    assert titles == ["臺南市身心障礙者輔具費用補助基準表 項次14 電動輪椅-基礎型"]
+    assert titles == ["臺南市身心障礙者輔具費用補助基準表 項次14"]
     assert usage.get_usage(db, MONTH)[0] == 1
 
 
