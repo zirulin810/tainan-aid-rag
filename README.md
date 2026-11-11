@@ -113,6 +113,22 @@ uv run python -m eval.retrieval --compare
 
 > `down -v` 會刪掉資料庫裡所有資料，之後要重新匯入。
 
+## 部署
+
+* 架構：Render 免費網頁服務跑後端，Supabase 放資料，Cloudflare Workers AI 算提問的向量
+* Render 設定都在 `render.yaml`（Blueprint）；金鑰標 `sync: false`，建立服務時在 Render 填，不進 repo
+* 匯入 Supabase：`.env` 放 `SUPABASE_DATABASE_URL`，再依序執行
+
+```bash
+uv run python -m ingest.with_supabase ingest.apply_schema
+uv run python -m ingest.with_supabase ingest.parse_table
+uv run python -m ingest.with_supabase ingest.load_chunks
+uv run python -m ingest.with_supabase eval.retrieval --compare
+```
+
+* `ingest.with_supabase` 只是把 `DATABASE_URL` 換成 Supabase 的網址再執行後面的模組，網址不會印出
+* 所有資料表都開了 RLS 且不設規則，Supabase 自動產生的 REST API 讀寫不到；後端用擁有者帳號直連，不受影響
+
 ## 資料夾結構
 
 ```

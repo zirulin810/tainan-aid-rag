@@ -40,3 +40,9 @@ create table if not exists usage_monthly (
     questions   integer not null default 0,     -- 已回答的題數
     cost_usd    numeric not null default 0      -- Claude API 費用估算（美元）
 );
+
+-- Supabase 會把 public 的資料表自動開放成 REST API。打開 RLS 又不設規則，API 就讀寫不到；
+-- 後端用資料表擁有者的帳號直連，不受 RLS 限制
+alter table chunks enable row level security;
+alter table aid_items enable row level security;
+alter table usage_monthly enable row level security;

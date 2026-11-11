@@ -1,0 +1,30 @@
+# Render Blueprint：在 Render 選 New → Blueprint 並指定這個 repo，就會照這裡建好服務
+# 規格：https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: tainan-aid-rag
+    runtime: python          # 有 uv.lock，Render 會自動用 uv；Python 版本看 .python-version
+    plan: free               # 512MB 記憶體，閒置 15 分鐘會睡著
+    region: virginia         # 離 Supabase（美東）近
+    branch: main
+    # 排除 local-model 群組（約 2GB 的本機 bge-m3），向量改由 Cloudflare 算
+    buildCommand: uv sync --frozen --no-default-groups
+    # 不用 uv run：它會把預設群組（含本機模型）裝回來
+    startCommand: .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: EMBEDDING_BACKEND
+        value: cloudflare
+      - key: ALLOWED_ORIGINS
+        value: https://dongguang-medical.github.io
+      - key: MONTHLY_QUESTION_LIMIT
+        value: "100"
+      # 以下是金鑰，建立服務時 Render 會跳出欄位請你貼上，不寫進 repo
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: CLOUDFLARE_ACCOUNT_ID
+        sync: false
+      - key: CLOUDFLARE_API_TOKEN
+        sync: false
