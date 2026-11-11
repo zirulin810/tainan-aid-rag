@@ -107,6 +107,7 @@ form { display: flex; gap: 8px; align-items: flex-end; padding: 10px 12px 6px; b
 textarea {
   flex: 1; min-width: 0; resize: none; font: inherit; color: inherit; background: var(--tac-surface);
   border: 1px solid var(--tac-line); border-radius: 10px; padding: 8px 10px; max-height: 120px; line-height: 1.5;
+  overflow-y: hidden; /* 高度會跟著內容長；只有超過 max-height 才出現捲軸，見 onInput */
 }
 .send { flex: none; width: 42px; height: 42px; border: 0; border-radius: 10px; background: var(--tac-accent); color: var(--tac-accent-ink); display: grid; place-items: center; }
 .send svg { width: 20px; height: 20px; }
@@ -193,8 +194,14 @@ export class TainanAidChat extends HTMLElement {
 
   private onInput(): void {
     const { input, send } = this.els;
+    // scrollHeight 不含上下框線；box-sizing 是 border-box，要把框線加回去，
+    // 不然高度差 2px，瀏覽器會顯示捲軸的上下箭頭
     input.style.height = "auto";
-    input.style.height = `${input.scrollHeight}px`;
+    const border = input.offsetHeight - input.clientHeight;
+    const max = parseFloat(getComputedStyle(input).maxHeight) || Infinity;
+    const height = input.scrollHeight + border;
+    input.style.height = `${Math.min(height, max)}px`;
+    input.style.overflowY = height > max ? "auto" : "hidden";
     const n = input.value.trim().length;
     send.disabled = this.busy || n === 0;
   }
