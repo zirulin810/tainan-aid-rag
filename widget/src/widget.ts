@@ -114,9 +114,7 @@ textarea {
 .send { flex: none; width: 42px; height: 42px; border: 0; border-radius: 10px; background: var(--tac-accent); color: var(--tac-accent-ink); display: grid; place-items: center; }
 .send svg { width: 20px; height: 20px; }
 .send:disabled { opacity: .4; cursor: default; }
-.foot { display: flex; justify-content: space-between; gap: 8px; padding: 0 12px 10px; font-size: 11.5px; color: var(--tac-muted); background: var(--tac-bg); }
-.count { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.count.over { color: #c0392b; }
+.foot { padding: 0 12px 10px; font-size: 11.5px; color: var(--tac-muted); background: var(--tac-bg); }
 
 @media (max-width: 480px) {
   .panel { inset: 0; width: auto; height: 100%; border-radius: 0; border: 0; }
@@ -131,7 +129,7 @@ export class TainanAidChat extends HTMLElement {
   private root: ShadowRoot;
   private els!: {
     ball: HTMLButtonElement; panel: HTMLElement; log: HTMLElement; form: HTMLFormElement;
-    input: HTMLTextAreaElement; send: HTMLButtonElement; count: HTMLElement;
+    input: HTMLTextAreaElement; send: HTMLButtonElement;
   };
 
   constructor() {
@@ -161,12 +159,12 @@ export class TainanAidChat extends HTMLElement {
           <textarea id="tac-input" rows="1" maxlength="${MAX_CHARS}" placeholder="例如：電動輪椅可以補助多少？" aria-label="輸入問題"></textarea>
           <button class="send" type="submit" aria-label="送出" disabled>${ICON_SEND}</button>
         </form>
-        <div class="foot"><span>回答僅供參考，以臺南市政府社會局核定為準。對話不會被儲存。</span><span class="count">0/${MAX_CHARS}</span></div>
+        <div class="foot">回答僅供參考，以臺南市政府社會局核定為準。對話不會被儲存。</div>
       </section>`;
     const $ = <T extends Element>(s: string) => this.root.querySelector(s) as T;
     this.els = {
       ball: $(".ball"), panel: $(".panel"), log: $(".log"), form: $("form"),
-      input: $("textarea"), send: $(".send"), count: $(".count"),
+      input: $("textarea"), send: $(".send"),
     };
     this.els.ball.addEventListener("click", () => this.toggle());
     $(".close").addEventListener("click", () => this.toggle(false));
@@ -197,12 +195,10 @@ export class TainanAidChat extends HTMLElement {
   }
 
   private onInput(): void {
-    const { input, send, count } = this.els;
+    const { input, send } = this.els;
     input.style.height = "auto";
     input.style.height = `${input.scrollHeight}px`;
     const n = input.value.trim().length;
-    count.textContent = `${input.value.length}/${MAX_CHARS}`;
-    count.classList.toggle("over", input.value.length >= MAX_CHARS);
     send.disabled = this.busy || n === 0;
   }
 
