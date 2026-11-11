@@ -16,7 +16,7 @@ services:
       - key: EMBEDDING_BACKEND
         value: cloudflare
       - key: ALLOWED_ORIGINS
-        value: https://dongguang-medical.github.io
+        value: https://dongguang-medical.com,https://dongguang-medical.github.io
       - key: MONTHLY_QUESTION_LIMIT
         value: "100"
       # 以下是金鑰，建立服務時 Render 會跳出欄位請你貼上，不寫進 repo
