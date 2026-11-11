@@ -7,7 +7,7 @@
  */
 
 import { streamChat, type ChatMessage, type Citation } from "./api";
-import { escapeHtml, renderMarkdown } from "./markdown";
+import { escapeHtml, renderMarkdown, stripSourcesSection } from "./markdown";
 
 const MAX_CHARS = 500;
 const MAX_HISTORY = 19; // 後端最多收 20 則（10 輪），加上這次的問題
@@ -24,29 +24,26 @@ const ICON_SEND = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l15
 
 const STYLE = /* css */ `
 :host {
-  --tac-accent: #0e6b78;
+  /* 配色取自東光網站 assets/css/design-system.css（暖橘品牌色、米白底）。
+     網站沒有深色模式，懸浮球也固定用淺色，才不會跟網站不搭 */
+  --tac-accent: #E8681A;       /* --color-primary：懸浮球、標題列、送出鈕 */
   --tac-accent-ink: #ffffff;
-  --tac-bg: #ffffff;
-  --tac-surface: #f3f6f7;
-  --tac-ink: #15252c;
-  --tac-muted: #58696f;
-  --tac-line: #d5dee1;
-  --tac-user: #dcecef;
-  --tac-font: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --tac-accent-text: #C25007;  /* --color-primary-dark：白底上的連結與按鈕文字，對比較足 */
+  --tac-bg: #ffffff;           /* --color-surface */
+  --tac-surface: #FCF8F2;      /* --color-bg */
+  --tac-ink: #33200F;          /* --color-text-primary */
+  --tac-muted: #8A6A50;        /* --color-text-secondary */
+  --tac-line: #F0DCC6;         /* --color-border */
+  --tac-user: #FEF0E4;         /* --color-primary-pale */
+  --tac-font: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
   all: initial;
 }
 /* 字型與文字顏色設在內層：網站的樣式選不到 Shadow DOM 裡的元素，只會透過繼承影響外層標籤 */
 .ball, .panel { font-family: var(--tac-font); color: var(--tac-ink); }
-@media (prefers-color-scheme: dark) {
-  :host {
-    --tac-accent: #58bfcb; --tac-accent-ink: #0b1a1e; --tac-bg: #162228; --tac-surface: #0e171b;
-    --tac-ink: #e4edf0; --tac-muted: #94a6ad; --tac-line: #2b3c44; --tac-user: #143a40;
-  }
-}
 * { box-sizing: border-box; }
 button { font: inherit; cursor: pointer; }
 button:focus-visible, textarea:focus-visible, a:focus-visible {
-  outline: 3px solid var(--tac-accent); outline-offset: 2px;
+  outline: 3px solid var(--tac-accent-text); outline-offset: 2px;
 }
 
 .ball {
@@ -87,7 +84,7 @@ header p { margin: 0; font-size: 12.5px; opacity: .85; }
 .msg.bot p { margin: 0 0 6px; }
 .msg.bot p:last-child { margin-bottom: 0; }
 .msg.bot ul, .msg.bot ol { margin: 4px 0 8px; padding-left: 20px; }
-.msg.bot a { color: var(--tac-accent); }
+.msg.bot a { color: var(--tac-accent-text); }
 .msg.bot .table { overflow-x: auto; margin: 6px 0; }
 .msg.bot table { border-collapse: collapse; font-size: 13.5px; }
 .msg.bot th, .msg.bot td { border: 1px solid var(--tac-line); padding: 4px 8px; text-align: left; }
@@ -103,7 +100,7 @@ header p { margin: 0; font-size: 12.5px; opacity: .85; }
 @keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { border: 1px solid var(--tac-accent); color: var(--tac-accent); background: var(--tac-bg); border-radius: 999px; padding: 5px 12px; font-size: 13.5px; }
+.chip { border: 1px solid var(--tac-accent); color: var(--tac-accent-text); background: var(--tac-bg); border-radius: 999px; padding: 5px 12px; font-size: 13.5px; }
 .chip:hover { background: var(--tac-user); }
 
 form { display: flex; gap: 8px; align-items: flex-end; padding: 10px 12px 6px; border-top: 1px solid var(--tac-line); background: var(--tac-bg); }
@@ -257,7 +254,9 @@ export class TainanAidChat extends HTMLElement {
       if (!answer) bot.remove();
       this.addBubble("error").textContent = result.error;
     } else {
-      bot.insertAdjacentHTML("beforeend", this.sourcesHtml(result.citations));
+      const sources = this.sourcesHtml(result.citations);
+      // 有整理好的出處清單時，拿掉模型自己寫的出處段落，避免重複；上下文仍保留原文
+      if (sources) bot.innerHTML = renderMarkdown(stripSourcesSection(answer)) + sources;
       // 只把成功的問答留在記憶體，下一題當上下文；被擋下的上限訊息不算
       if (!result.limited) {
         this.messages.push({ role: "user", content: question }, { role: "assistant", content: answer });

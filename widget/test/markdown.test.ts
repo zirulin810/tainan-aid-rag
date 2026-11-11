@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderMarkdown } from "../src/markdown";
+import { renderMarkdown, stripSourcesSection } from "../src/markdown";
 
 describe("Markdown 轉 HTML", () => {
   it("粗體與段落", () => {
@@ -37,5 +37,34 @@ describe("Markdown 轉 HTML", () => {
 
   it("不接受 javascript: 連結", () => {
     expect(renderMarkdown("javascript:alert(1)")).not.toContain("<a");
+  });
+});
+
+describe("拿掉模型自己寫的出處段落", () => {
+  const TAIL = "本回答僅供參考，實際以臺南市政府社會局核定為準。";
+
+  it("單行的「出處：…」", () => {
+    const md = `最高 5 萬元。\n\n出處：基準表項次 14、15。\n\n${TAIL}`;
+    expect(stripSourcesSection(md)).toBe(`最高 5 萬元。\n\n${TAIL}`);
+  });
+
+  it("標題加清單，後面的提醒保留", () => {
+    const md = `要先申請。\n\n**出處**\n- 補助辦法 第 9 條：https://law.moj.gov.tw/x\n- 應備文件：https://sab.tainan.gov.tw/y\n\n${TAIL}`;
+    expect(stripSourcesSection(md)).toBe(`要先申請。\n\n${TAIL}`);
+  });
+
+  it("Markdown 標題形式，而且在最後", () => {
+    const md = "要先申請。\n\n## 出處\n- 補助辦法 第 9 條\n- 申請流程";
+    expect(stripSourcesSection(md)).toBe("要先申請。");
+  });
+
+  it("標題和清單之間有空行", () => {
+    const md = `內容\n\n出處：\n\n- 第 9 條\n- 第 14 條\n\n${TAIL}`;
+    expect(stripSourcesSection(md)).toBe(`內容\n\n${TAIL}`);
+  });
+
+  it("沒有出處段落就原樣傳回", () => {
+    const md = `- 基礎型：5 萬元\n- 進階型：6 萬元\n\n${TAIL}`;
+    expect(stripSourcesSection(md)).toBe(md);
   });
 });

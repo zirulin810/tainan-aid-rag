@@ -75,3 +75,34 @@ export function renderMarkdown(text: string): string {
   closeList();
   return out.join("");
 }
+
+const SOURCES_HEADING = /^\s*(?:#{1,6}\s*)?(?:\*\*)?\s*出處\s*(?:\*\*)?\s*[:：]?/;
+const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s/;
+
+/**
+ * 拿掉模型在回答最後自己寫的「出處」段落。
+ *
+ * 後端會另外送出整理好的出處連結，懸浮球會畫成可點的清單；
+ * 兩個都顯示就會重複。只拿掉「出處」那一段（標題、同一行的內容、緊接的清單），
+ * 後面的「本回答僅供參考」等段落保留。
+ */
+export function stripSourcesSection(md: string): string {
+  const lines = md.split("\n");
+  let start = -1;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (SOURCES_HEADING.test(lines[i])) { start = i; break; }
+  }
+  if (start === -1) return md;
+  let end = start + 1;
+  while (end < lines.length) {
+    const line = lines[end];
+    if (line.trim() === "") {
+      const next = lines.slice(end + 1).find((l) => l.trim() !== "");
+      if (next === undefined || !LIST_ITEM.test(next)) break;
+    } else if (!LIST_ITEM.test(line) && !/^\s{2,}\S/.test(line)) {
+      break;
+    }
+    end++;
+  }
+  return [...lines.slice(0, start), ...lines.slice(end)].join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}

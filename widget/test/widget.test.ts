@@ -112,6 +112,29 @@ describe("懸浮球", () => {
     expect(sentMessages(fetchMock, 1)).toHaveLength(1);
   });
 
+  it("有出處清單時，不重複顯示模型自己寫的出處段落", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(sseResponse([
+      ["token", { text: "要先申請。\n\n**出處**\n- 補助辦法 第 9 條\n\n本回答僅供參考。" }],
+      ["done", { citations: [{ title: "身心障礙者輔具費用補助辦法 第9條", url: "https://law.moj.gov.tw/x" }] }],
+    ])));
+    const el = mount();
+    await el.ask("要先申請嗎");
+    const bot = all(el, ".msg.bot").at(-1)!;
+    expect(bot.textContent).not.toContain("補助辦法 第 9 條");
+    expect(bot.textContent).toContain("本回答僅供參考。");
+    expect(bot.querySelectorAll(".sources a")).toHaveLength(1);
+  });
+
+  it("沒有出處清單時，保留模型寫的出處", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(sseResponse([
+      ["token", { text: "要先申請。\n\n出處：補助辦法第 9 條" }],
+      ["done", { citations: [] }],
+    ])));
+    const el = mount();
+    await el.ask("要先申請嗎");
+    expect(all(el, ".msg.bot").at(-1)!.textContent).toContain("出處：補助辦法第 9 條");
+  });
+
   it("出處只接受 http 網址", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(sseResponse([
       ["token", { text: "回答" }],
