@@ -1,0 +1,19 @@
+# push 或開 PR 時跑不需要資料庫的測試。CI 不裝本機模型（約 2GB）。
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: 安裝套件（排除本機模型）
+        run: uv sync --frozen --no-default-groups --group dev --group ingest
+      - name: 跑測試
+        run: uv run --no-sync pytest -m "not integration"

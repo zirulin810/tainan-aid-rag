@@ -1,7 +1,8 @@
 """後端 API：uv run uvicorn app.main:app --reload
 
 POST /api/chat  問答，用 SSE 一段一段傳回
-GET  /api/health 健康檢查（部署平台用來確認服務活著）
+GET  /api/health 健康檢查（部署平台用來確認服務活著，不碰資料庫）
+GET  /api/ping   保持喚醒用：查一次資料庫，讓 Render 與 Supabase 都不會因閒置而睡著
 
 SSE 事件：
   event: token  data: {"text": "可以"}               回答的一小段
@@ -150,6 +151,18 @@ def sse(event: str, data: dict) -> str:
 @app.get("/api/health")
 def health() -> dict:
     return {"status": "ok"}
+
+
+@app.get("/api/ping")
+def ping(request: Request) -> dict:
+    """GitHub Actions 每 14 分鐘呼叫一次。
+
+    跟 /api/health 分開：Render 部署時會一直打 /api/health，
+    資料庫暫時連不上不該讓部署失敗；這裡則要真的查到資料庫才算數。
+    """
+    with request.app.state.pool.connection() as conn:
+        n = conn.execute("SELECT count(*) FROM aid_items").fetchone()[0]
+    return {"status": "ok", "aid_items": n}
 
 
 @app.post("/api/chat")
