@@ -119,10 +119,13 @@ async def lifespan(app: FastAPI):
     load_dotenv()
     app.state.pool = ConnectionPool(database_url(), min_size=1, max_size=5, open=True)
     if not getattr(app.state, "skip_warmup", False):
-        # 先載入 bge-m3 與 jieba 詞典，不然第一位使用者要多等十幾秒
-        from app.embedding import embed
+        # 先載入 jieba 詞典與本機 bge-m3，不然第一位使用者要多等十幾秒
+        # 用 Cloudflare 算向量時不必暖機，也避免啟動時就呼叫外部 API
+        from app.embedding import backend, embed
         from app.segment import segment
-        await to_thread.run_sync(lambda: (embed(["暖機"]), segment("暖機")))
+        await to_thread.run_sync(lambda: segment("暖機"))
+        if backend() == "local":
+            await to_thread.run_sync(lambda: embed(["暖機"]))
     yield
     app.state.pool.close()
 

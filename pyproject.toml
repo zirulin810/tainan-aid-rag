@@ -6,28 +6,32 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.162.4",
+    "httpx>=0.28.1",
     "jieba>=0.42.1",
+    "numpy>=2.0",
     "pgvector>=0.5.1",
     "psycopg-pool>=3.3.3",
     "psycopg[binary]>=3.2",
     "pydantic>=2.14.3",
     "pydantic-ai-slim[anthropic]>=2.66.0",
-    "sentence-transformers>=6.2.0",
     "slowapi>=0.1.10",
     "uvicorn[standard]>=0.54.0",
 ]
 
 [dependency-groups]
 dev = [
-    "httpx>=0.28.1",
     "pytest>=8.3",
 ]
 ingest = [
     "pdfplumber>=0.11.10",
 ]
+# 本機算向量用的 bge-m3（約 2GB）。正式主機改用 Cloudflare，安裝時排除這組
+local-model = [
+    "sentence-transformers>=6.2.0",
+]
 
 [tool.uv]
-default-groups = ["dev", "ingest"]
+default-groups = ["dev", "ingest", "local-model"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -70,6 +70,13 @@ uv run uvicorn app.main:app --port 8000
 * 防護：民眾每則最多 500 字、最多 10 輪；CORS 只允許 `ALLOWED_ORIGINS`；同一 IP 每分鐘 10 題；每月題數上限
 * 日誌只記延遲、token 數與費用，不記對話內容
 
+### 向量算法
+
+* 預設 `EMBEDDING_BACKEND=local`：本機載入 bge-m3（約 2GB）。入庫一定用這個
+* 正式主機記憶體只有 512MB，設 `EMBEDDING_BACKEND=cloudflare`，提問改呼叫 Cloudflare Workers AI 上的同一個 bge-m3；需要 `CLOUDFLARE_ACCOUNT_ID`、`CLOUDFLARE_API_TOKEN`
+* 正式主機安裝時排除本機模型：`uv sync --frozen --no-default-groups`。實測 Linux 容器啟動後約 240MB，最高 286MB
+* 換算法前先確認兩邊向量一致：`uv run python -m eval.compare_embeddings`
+
 ### 懸浮球（前端）
 
 ```bash
