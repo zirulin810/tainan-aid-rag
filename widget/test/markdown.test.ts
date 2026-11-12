@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderMarkdown, stripSourcesSection } from "../src/markdown";
+import { renderMarkdown, stripSourcesSection, visibleAnswer } from "../src/markdown";
 
 describe("Markdown 轉 HTML", () => {
   it("粗體與段落", () => {
@@ -66,5 +66,20 @@ describe("拿掉模型自己寫的出處段落", () => {
   it("沒有出處段落就原樣傳回", () => {
     const md = `- 基礎型：5 萬元\n- 進階型：6 萬元\n\n${TAIL}`;
     expect(stripSourcesSection(md)).toBe(md);
+  });
+});
+
+describe("串流時藏起相關提問", () => {
+  it("遇到標記就停", () => {
+    expect(visibleAnswer("回答內容\n\n【相關提問】\n- 問題一？")).toBe("回答內容");
+  });
+
+  it("標記只收到一半時先藏起來", () => {
+    expect(visibleAnswer("回答內容\n\n【相關")).toBe("回答內容\n\n");
+    expect(visibleAnswer("回答內容【")).toBe("回答內容");
+  });
+
+  it("沒有標記就原樣", () => {
+    expect(visibleAnswer("最高【5 萬元】")).toBe("最高【5 萬元】");
   });
 });

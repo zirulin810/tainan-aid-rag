@@ -8,6 +8,10 @@ import re
 
 AID_TABLE_URL = "https://sab.tainan.gov.tw/News_Content.aspx?n=21384&s=4378408"
 AID_TABLE_NAME = "臺南市身心障礙者輔具費用補助基準表"
+MEDICAL_TABLE_URL = "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=L0020178"
+MEDICAL_TABLE_NAME = "醫療復健費用及醫療輔具補助標準"
+LTC_TABLE_URL = "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=L0070059"
+LTC_TABLE_NAME = "長期照顧服務申請及給付辦法 附表四 照顧組合表"
 
 
 def _compact(text: str) -> str:
@@ -78,6 +82,8 @@ def pick_citations(answer: str, tool_results: list[tuple[str, object]]) -> list[
     aid_items: set[int] = set()
     grouped: dict[tuple[str, str], list[str]] = {}   # (文件名, 網址) → 條號或點次
     others: dict[str, str] = {}
+    medical: list[str] = []   # 回答提到的醫療輔具名稱
+    ltc: list[str] = []       # 回答提到的長照碼別
 
     for tool, result in tool_results:
         if tool == "search_regulations" and isinstance(result, list):
@@ -96,10 +102,26 @@ def pick_citations(answer: str, tool_results: list[tuple[str, object]]) -> list[
                     others.setdefault(title, url)
         elif tool == "lookup_aid_item" and isinstance(result, dict) and result.get("found"):
             aid_items |= {it["item_no"] for it in result["items"]} & items
+        elif tool == "lookup_medical_item" and isinstance(result, dict) and result.get("found"):
+            a = _compact(answer)
+            for it in result["items"]:
+                short = re.split(r"[(（]", it["name"], maxsplit=1)[0]   # 「單相陽壓呼吸器(C-PAP…)」→ 前半
+                if (short in a or re.search(rf"{it['code']}(?!\d)", a)) and short not in medical:
+                    medical.append(short)
+        elif tool == "lookup_ltc_item" and isinstance(result, dict) and result.get("found"):
+            for it in result["items"]:
+                if (it["code"] in answer or _compact(it["name"]) in _compact(answer)) and it["code"] not in ltc:
+                    ltc.append(it["code"])
 
     out = []
     if aid_items:
         out.append({"title": f"{AID_TABLE_NAME} 項次{format_numbers(aid_items)}", "url": AID_TABLE_URL})
+    if medical:
+        names = "、".join(medical[:3]) + ("等" if len(medical) > 3 else "")
+        out.append({"title": f"{MEDICAL_TABLE_NAME}：{names}", "url": MEDICAL_TABLE_URL})
+    if ltc:
+        codes = "、".join(sorted(ltc)[:6]) + ("等" if len(ltc) > 6 else "")
+        out.append({"title": f"{LTC_TABLE_NAME} {codes}", "url": LTC_TABLE_URL})
     for (doc, url), parts in grouped.items():
         nums = [p[1:-1] for p in parts]                  # 「第16條」→「16」
         if all(n.isdigit() for n in nums):

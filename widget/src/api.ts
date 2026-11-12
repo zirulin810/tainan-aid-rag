@@ -18,6 +18,7 @@ export interface Handlers {
 
 export interface ChatResult {
   citations: Citation[];
+  suggestions?: string[];
   limited?: boolean;
   error?: string;
 }
@@ -51,7 +52,9 @@ export async function streamChat(
   for await (const ev of readSse(resp.body)) {
     const data = JSON.parse(ev.data);
     if (ev.event === "token") handlers.onToken(data.text);
-    else if (ev.event === "done") return { citations: data.citations ?? [], limited: data.limited };
+    else if (ev.event === "done") {
+      return { citations: data.citations ?? [], suggestions: data.suggestions ?? [], limited: data.limited };
+    }
     else if (ev.event === "error") return { citations: [], error: data.message };
   }
   // 串流中途斷掉、沒收到 done

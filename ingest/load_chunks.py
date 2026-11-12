@@ -4,7 +4,7 @@
     uv run python -m ingest.load_chunks            # 切塊、轉向量並寫入資料庫
     uv run python -m ingest.load_chunks --dry-run  # 只切塊，輸出 JSON 供檢查，不載模型、不寫資料庫
 
-需要先跑過 ingest.parse_table（基準表規定來自 data/processed/aid_items.json）。
+需要先跑過 ingest.parse_table、ingest.parse_medical、ingest.parse_ltc（規定來自 data/processed/ 的 JSON）。
 每次執行會整批取代 chunks 表，可重複執行。
 """
 
@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pdfplumber
 
+from ingest import extra_docs
 from ingest.chunking import Piece, split_aid_rules, split_headings, split_law, split_long, split_points
 
 RAW = Path("data/raw")
@@ -101,6 +102,7 @@ def aid_rules() -> list[Chunk]:
 
 def build_chunks() -> list[Chunk]:
     chunks = laws() + tainan_rules() + guides() + aid_rules()
+    chunks += [Chunk(*d) for d in extra_docs.all_docs()]
     out = []
     for c in chunks:
         for p in split_long(Piece(c.title, c.content)):

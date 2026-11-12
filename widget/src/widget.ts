@@ -7,7 +7,7 @@
  */
 
 import { streamChat, type ChatMessage, type Citation } from "./api";
-import { escapeHtml, renderMarkdown, stripSourcesSection } from "./markdown";
+import { escapeHtml, renderMarkdown, stripSourcesSection, visibleAnswer } from "./markdown";
 
 const MAX_CHARS = 500;
 const MAX_HISTORY = 19; // 後端最多收 20 則（10 輪），加上這次的問題
@@ -15,7 +15,7 @@ const MAX_HISTORY = 19; // 後端最多收 20 則（10 輪），加上這次的�
 const SUGGESTIONS = [
   "電動輪椅最多補助多少？",
   "買輔具前要先申請嗎？",
-  "申請要準備哪些文件？",
+  "長照租輪椅要自付多少？",
 ];
 
 const ICON_CHAT = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.2 3.4c-.5.4-1.3 0-1.3-.6V16A2.5 2.5 0 0 1 4 13.5z" fill="currentColor"/></svg>`;
@@ -98,6 +98,7 @@ header h2 { flex: 1; min-width: 0; margin: 0; font-size: 16px; font-weight: 700;
 @keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.sources + .chips, .msg.bot > .chips { margin-top: 10px; }
 .chip { border: 1px solid var(--tac-accent); color: var(--tac-accent-text); background: var(--tac-bg); border-radius: 999px; padding: 5px 12px; font-size: 13.5px; }
 .chip:hover { background: var(--tac-user); }
 
@@ -211,9 +212,9 @@ export class TainanAidChat extends HTMLElement {
 
   private showWelcome(): void {
     const box = this.addBubble("bot");
-    box.innerHTML = `<p>您好！我可以回答<strong>臺南市身心障礙者輔具補助</strong>的問題，例如補助金額、申請資格、流程和文件。回答會附上法規出處。</p>
+    box.innerHTML = `<p>您好！我可以回答<strong>臺南市輔具補助</strong>的問題，包含身障輔具、醫療輔具和長照輔具的補助金額、申請資格、流程和文件。回答會附上法規出處。</p>
       <p>請不要輸入身分證字號、電話等個人資料。</p>
-      <div class="chips">${SUGGESTIONS.map((s) => `<button type="button" class="chip">${escapeHtml(s)}</button>`).join("")}</div>`;
+      ${this.chipsHtml(SUGGESTIONS)}`;
     box.querySelectorAll<HTMLButtonElement>(".chip").forEach((chip) =>
       chip.addEventListener("click", () => void this.ask(chip.textContent ?? "")),
     );
@@ -255,7 +256,7 @@ export class TainanAidChat extends HTMLElement {
     const result = await streamChat(this.api, [...history, { role: "user", content: question }], {
       onToken: (text) => {
         answer += text;
-        bot.innerHTML = renderMarkdown(answer);
+        bot.innerHTML = renderMarkdown(visibleAnswer(answer));
         this.scrollToEnd();
       },
     });
@@ -264,17 +265,28 @@ export class TainanAidChat extends HTMLElement {
       if (!answer) bot.remove();
       this.addBubble("error").textContent = result.error;
     } else {
+      const body = visibleAnswer(answer);
       const sources = this.sourcesHtml(result.citations);
-      // 有整理好的出處清單時，拿掉模型自己寫的出處段落，避免重複；上下文仍保留原文
-      if (sources) bot.innerHTML = renderMarkdown(stripSourcesSection(answer)) + sources;
+      // 有整理好的出處清單時，拿掉模型自己寫的出處段落，避免重複
+      const shown = sources ? stripSourcesSection(body) : body;
+      bot.innerHTML = renderMarkdown(shown) + sources + this.chipsHtml(result.suggestions ?? []);
+      bot.querySelectorAll<HTMLButtonElement>(".chip").forEach((chip) =>
+        chip.addEventListener("click", () => void this.ask(chip.textContent ?? "")),
+      );
       // 只把成功的問答留在記憶體，下一題當上下文；被擋下的上限訊息不算
       if (!result.limited) {
-        this.messages.push({ role: "user", content: question }, { role: "assistant", content: answer });
+        this.messages.push({ role: "user", content: question }, { role: "assistant", content: body });
       }
     }
     this.setBusy(false);
     this.scrollToEnd();
     this.els.input.focus();
+  }
+
+  private chipsHtml(questions: string[]): string {
+    if (!questions.length) return "";
+    const chips = questions.map((q) => `<button type="button" class="chip">${escapeHtml(q)}</button>`).join("");
+    return `<div class="chips">${chips}</div>`;
   }
 
   private sourcesHtml(citations: Citation[]): string {

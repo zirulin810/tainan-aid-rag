@@ -6,7 +6,7 @@ GET  /api/ping   保持喚醒用：查一次資料庫，讓 Render 與 Supabase 
 
 SSE 事件：
   event: token  data: {"text": "可以"}               回答的一小段
-  event: done   data: {"citations": [...], ...}       回答結束，附出處
+  event: done   data: {"citations": [...], "suggestions": [...]}  回答結束，附出處與相關提問
   event: error  data: {"message": "..."}              出錯，給民眾看的訊息
 
 隱私：對話紀錄由瀏覽器每次帶來，後端用完就丟，不寫進資料庫也不寫進日誌。
@@ -46,6 +46,7 @@ from slowapi.util import get_remote_address
 from app import usage
 from app.agent import MODEL, Deps, agent
 from app.citations import pick_citations
+from app.suggestions import split_suggestions
 from app.config import database_url, load_dotenv
 
 logger = logging.getLogger("app.main")
@@ -207,11 +208,12 @@ async def answer_stream(app: FastAPI, body: ChatRequest) -> AsyncIterator[str]:
                 elif isinstance(event, AgentRunResultEvent):
                     result = event.result
 
-        answer = "".join(answer_parts)
+        # 相關提問已經隨 token 串流出去（懸浮球遇到標記就不顯示），這裡拆出來另外送
+        answer, suggestions = split_suggestions("".join(answer_parts))
         u = result.usage if result else None
         cost = usage.estimate_cost(MODEL, u.input_tokens, u.output_tokens) if u else 0.0
         await to_thread.run_sync(usage.record_cost, conn, cost)
-        yield sse("done", {"citations": pick_citations(answer, tool_results)})
+        yield sse("done", {"citations": pick_citations(answer, tool_results), "suggestions": suggestions})
         logger.info("chat ok latency=%.1fs input_tokens=%d output_tokens=%d cost_usd=%.4f",
                     time.perf_counter() - started, u.input_tokens if u else 0,
                     u.output_tokens if u else 0, cost)

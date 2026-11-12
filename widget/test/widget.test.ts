@@ -151,6 +151,29 @@ describe("懸浮球", () => {
     expect(all(el, ".msg.bot").at(-1)!.textContent).toContain("出處：補助辦法第 9 條");
   });
 
+  it("相關提問不顯示在回答裡，改成可以點的按鈕", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(sseResponse([
+        ["token", { text: "最高 5 萬元。\n\n【相" }],
+        ["token", { text: "關提問】\n- 要準備哪些文件？" }],
+        ["done", { citations: [], suggestions: ["要準備哪些文件？", "多久可以再申請？"] }],
+      ]))
+      .mockResolvedValueOnce(sseResponse([["token", { text: "要帶身分證。" }], ["done", { citations: [] }]]));
+    vi.stubGlobal("fetch", fetchMock);
+    const el = mount();
+    await el.ask("電動輪椅補助多少");
+    const bot = all(el, ".msg.bot").at(-1)!;
+    expect(bot.textContent).not.toContain("相關提問");
+    const chips = Array.from(bot.querySelectorAll(".chip")).map((c) => c.textContent);
+    expect(chips).toEqual(["要準備哪些文件？", "多久可以再申請？"]);
+
+    (bot.querySelector(".chip") as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    const sent = sentMessages(fetchMock, 1);
+    expect(sent.at(-1)).toEqual({ role: "user", content: "要準備哪些文件？" });
+    expect(sent[1]).toEqual({ role: "assistant", content: "最高 5 萬元。" });   // 上下文不含相關提問
+  });
+
   it("出處只接受 http 網址", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(sseResponse([
       ["token", { text: "回答" }],

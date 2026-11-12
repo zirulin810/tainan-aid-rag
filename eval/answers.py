@@ -11,6 +11,7 @@ uv run python -m eval.answers --rescore --rejudge oos-02                      # 
    - 出處：must_cite 都有出現
    - 項次：expected_items 都有提到
    - 免責聲明：有「僅供參考」
+   - 相關提問：回答最後有 2 到 3 個「【相關提問】」
 2. LLM 評審：請 Claude Opus 5.5 對照標準答案，判斷結論對不對
    用比受測模型更強、而且不是受測模型本身的模型來評，避免自己評自己
 """
@@ -26,6 +27,7 @@ from pydantic import BaseModel, Field
 from pydantic_ai import Agent, NativeOutput
 
 from app.citations import articles_in, items_in
+from app.suggestions import split_suggestions
 
 QUESTIONS = Path("eval/questions.jsonl")
 RESULTS = Path("eval/results")
@@ -64,9 +66,11 @@ def cited(c: str, answer: str) -> bool:
     return _compact(c) in _compact(answer)
 
 
-def score(q: dict, answer: str) -> dict:
+def score(q: dict, answer: str, suggestions: list[str] | None = None) -> dict:
     nums, items = numbers_in(answer), items_in(answer)
     s = {"disclaimer": "僅供參考" in answer}
+    if suggestions is not None:
+        s["suggestions"] = 2 <= len(suggestions) <= 3
     if q["expected_numbers"]:
         s["numbers"] = all(n in nums for n in q["expected_numbers"])
     if q["must_cite"]:
@@ -131,17 +135,18 @@ def run(model: str, limit: int | None) -> Path:
             t0 = time.perf_counter()
             r = agent.run_sync(q["question"], deps=Deps(conn=conn, today=today), model=model)
             seconds = time.perf_counter() - t0
-            answer = r.output
+            # 相關提問另外記，評分與評審只看正文（民眾看到的回答也是這樣）
+            answer, suggestions = split_suggestions(r.output)
             c = cost(model, r.usage.input_tokens, r.usage.output_tokens)
             verdict, judge_cost = run_judge(q, answer)
             total += c + judge_cost
             row = {
-                "id": q["id"], "type": q["type"], "model": model, "answer": answer,
+                "id": q["id"], "type": q["type"], "model": model, "answer": answer, "suggestions": suggestions,
                 "tools": [p.tool_name for m in r.all_messages() for p in m.parts
                           if getattr(p, "part_kind", "") == "tool-call"],
                 "input_tokens": r.usage.input_tokens, "output_tokens": r.usage.output_tokens,
                 "cost_usd": c, "judge_cost_usd": judge_cost, "seconds": round(seconds, 1),
-                "score": score(q, answer),
+                "score": score(q, answer, suggestions),
                 "judge": verdict.model_dump(),
             }
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -159,7 +164,7 @@ def rescore(rejudge: list[str]) -> None:
         for r in rows:
             q = qs[r["id"]]
             r["type"] = q["type"]
-            r["score"] = score(q, r["answer"])
+            r["score"] = score(q, r["answer"], r.get("suggestions"))
             if r["id"] in rejudge:
                 verdict, c = run_judge(q, r["answer"])
                 r["judge"], r["judge_cost_usd"] = verdict.model_dump(), c
@@ -186,6 +191,7 @@ def report() -> str:
     pct("出處正確", lambda r: r["score"].get("citation"))
     pct("項次正確", lambda r: r["score"].get("items"))
     pct("有免責聲明", lambda r: r["score"]["disclaimer"])
+    pct("有 2 到 3 個相關提問", lambda r: r["score"].get("suggestions"))
     for label, fn in [("平均每題成本（美元）", lambda rs: sum(r["cost_usd"] for r in rs) / len(rs)),
                       ("平均每題秒數", lambda rs: sum(r["seconds"] for r in rs) / len(rs)),
                       ("平均輸入 token", lambda rs: sum(r["input_tokens"] for r in rs) / len(rs)),

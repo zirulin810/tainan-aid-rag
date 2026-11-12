@@ -34,6 +34,34 @@ create table if not exists aid_items (
 );
 create index if not exists aid_items_name_trgm_idx on aid_items using gin (name gin_trgm_ops);
 
+-- 醫療復健費用及醫療輔具補助標準（衛生局受理：抽痰機、氧氣製造機、呼吸器、壓力衣等）
+create table if not exists medical_items (
+    section                text not null,        -- 醫療復健費用／醫療輔具
+    no                     integer not null,     -- 段落內的編碼
+    name                   text not null,
+    amount_low_income      integer not null,
+    amount_mid_low_income  integer not null,
+    amount_general         integer not null,
+    min_years              numeric,              -- 「6個月」存 0.5
+    min_years_text         text not null,
+    rules                  text not null,        -- 補助條件原文
+    primary key (section, no)
+);
+create index if not exists medical_items_name_trgm_idx on medical_items using gin (name gin_trgm_ops);
+
+-- 長照照顧組合表的輔具（E 碼）與居家無障礙（F 碼）
+create table if not exists ltc_items (
+    code        text primary key,                -- 例：EC02
+    name        text not null,
+    payment     text not null,                   -- 限購置／限租賃／可租賃可購置
+    rent_limit  integer,                         -- 每月租賃給付上限（元）
+    buy_limit   integer,                         -- 購置給付上限（元）
+    min_years   numeric,                         -- 購置最低使用年限
+    group2      boolean not null,                -- 是否屬於第二組給付項目
+    rules       text not null                    -- 組合內容及說明原文
+);
+create index if not exists ltc_items_name_trgm_idx on ltc_items using gin (name gin_trgm_ops);
+
 -- 每月用量：只記題數與費用，不記任何對話內容
 create table if not exists usage_monthly (
     month       text primary key,               -- 例：2026-11（臺灣時間）
@@ -46,3 +74,5 @@ create table if not exists usage_monthly (
 alter table chunks enable row level security;
 alter table aid_items enable row level security;
 alter table usage_monthly enable row level security;
+alter table medical_items enable row level security;
+alter table ltc_items enable row level security;

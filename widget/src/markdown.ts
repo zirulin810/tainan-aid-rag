@@ -106,3 +106,18 @@ export function stripSourcesSection(md: string): string {
   }
   return [...lines.slice(0, start), ...lines.slice(end)].join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
+
+export const SUGGESTION_MARKER = "【相關提問】";
+
+/**
+ * 串流中要顯示的回答：遇到「【相關提問】」就停，後面的問題由後端整理好、畫成按鈕。
+ * 標記可能被切成好幾段送來（例如先收到「【相關」），結尾是標記開頭的一部分時也先藏起來。
+ */
+export function visibleAnswer(text: string): string {
+  const at = text.indexOf(SUGGESTION_MARKER);
+  if (at !== -1) return text.slice(0, at).trimEnd();
+  for (let n = SUGGESTION_MARKER.length - 1; n > 0; n--) {
+    if (text.endsWith(SUGGESTION_MARKER.slice(0, n))) return text.slice(0, -n);
+  }
+  return text;
+}

@@ -43,3 +43,58 @@ class AidItem(BaseModel):
         elif not (self.amount_low_income >= self.amount_mid_low_income >= self.amount_general):
             raise ValueError("金額應為 低收入戶 >= 中低收入戶 >= 一般戶")
         return self
+
+
+class MedicalItem(BaseModel):
+    """醫療復健費用及醫療輔具補助標準的一個品項（衛生局受理）。"""
+
+    section: str = Field(pattern="^(醫療復健費用|醫療輔具)$")
+    no: int = Field(ge=1)           # 該段落內的編碼
+    name: str = Field(min_length=1)
+    amount_low_income: int = Field(ge=0)
+    amount_mid_low_income: int = Field(ge=0)
+    amount_general: int = Field(ge=0)
+    min_years: float | None = Field(default=None, gt=0)  # 「6個月」存 0.5
+    min_years_text: str             # 原文，例如 "5"、"6個月"、"終身一次"、"不適用"
+    rules: str = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def check_amounts(self) -> "MedicalItem":
+        if not (self.amount_low_income >= self.amount_mid_low_income >= self.amount_general):
+            raise ValueError("金額應為 低收入戶 >= 中低收入戶 >= 一般戶")
+        return self
+
+    @model_validator(mode="after")
+    def check_name_parentheses(self) -> "MedicalItem":
+        if self.name.count("(") != self.name.count(")"):
+            raise ValueError(f"名稱括號不成對，可能被截斷：{self.name!r}")
+        return self
+
+
+class LtcItem(BaseModel):
+    """長照照顧組合表的一個輔具（E 碼）或居家無障礙（F 碼）品項。"""
+
+    code: str = Field(pattern=r"^[EF][A-Z]\d{2}$")
+    name: str = Field(min_length=1)
+    payment: str = Field(pattern="^(限購置|限租賃|可租賃可購置)$")
+    rent_limit: int | None = Field(default=None, gt=0)  # 每月租賃給付上限（元）
+    buy_limit: int | None = Field(default=None, gt=0)   # 購置給付上限（元）
+    min_years: float | None = Field(default=None, gt=0) # 購置最低使用年限
+    group2: bool                    # 是否屬於第二組給付項目
+    rules: str = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def check_payment(self) -> "LtcItem":
+        # 給付方式要和有填的上限一致，不然多半是欄位錯位
+        if (self.rent_limit is not None) != (self.payment != "限購置"):
+            raise ValueError(f"給付方式 {self.payment} 與租賃上限 {self.rent_limit} 不一致")
+        if (self.buy_limit is not None) != (self.payment != "限租賃"):
+            raise ValueError(f"給付方式 {self.payment} 與購置上限 {self.buy_limit} 不一致")
+        return self
+
+    @model_validator(mode="after")
+    def check_name_parentheses(self) -> "LtcItem":
+        for a, b in ("()", "（）"):
+            if self.name.count(a) != self.name.count(b):
+                raise ValueError(f"名稱括號不成對，可能被截斷：{self.name!r}")
+        return self

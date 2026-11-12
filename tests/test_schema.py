@@ -24,7 +24,7 @@ def test_extensions_installed(conn):
     assert {"vector", "pg_trgm"} <= names
 
 
-@pytest.mark.parametrize("table", ["chunks", "aid_items"])
+@pytest.mark.parametrize("table", ["chunks", "aid_items", "medical_items", "ltc_items"])
 def test_table_exists(conn, table):
     row = conn.execute("select to_regclass(%s)", (table,)).fetchone()
     assert row[0] == table

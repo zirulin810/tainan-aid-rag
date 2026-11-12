@@ -12,6 +12,7 @@ from app.config import load_dotenv
 from app import usage
 from app.agent import Deps, ask
 from app.db import connect
+from app.suggestions import split_suggestions
 
 
 def main() -> None:
@@ -32,7 +33,10 @@ def main() -> None:
             if not question:
                 break
             answer, history = ask(deps, question, history)
-            print(f"\n助理：{answer}")
+            body, suggestions = split_suggestions(answer)
+            print(f"\n助理：{body}")
+            if suggestions:
+                print("\n你可以接著問：" + "／".join(suggestions))
 
 
 if __name__ == "__main__":

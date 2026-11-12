@@ -16,6 +16,10 @@
     {"chunk": 標題片段, "quote": 原文片段}            對 chunks.json
     {"absent": 詞}                                    資料裡完全沒有這個詞
     {"off_topic": true}                               和輔具補助無關
+    {"medical_item": [段落, 編碼], "field": 欄位, "value": 值}   對 medical_items.json
+    {"ltc_item": 碼別, "field": 欄位, "value": 值}              對 ltc_items.json
+    {"ltc_copay": 碼別, "field": 上限欄位, "category": 長照身分別, "value": 自付額}
+                                                       用 app.tools.ltc_items.copay 驗算
 - eligibility：資格題給規則引擎的輸入與預期結果
 - reference_answer：標準答案要點
 """
@@ -38,6 +42,20 @@ def item(n, field, value):
 
 def chunk(title, quote):
     return {"chunk": title, "quote": quote}
+
+
+def med(no, field, value, section="醫療輔具"):
+    return {"medical_item": [section, no], "field": field, "value": value}
+
+
+def ltc(code, field, value):
+    return {"ltc_item": code, "field": field, "value": value}
+
+
+MEDSTD = "醫療復健費用及醫療輔具補助標準"
+HEALTH = "臺南市衛生局 醫療輔具補助說明"
+LTCSUM = "長照輔具額度與部分負擔"
+CMP = "身障輔具與長照輔具對照表"
 
 
 Q = [
@@ -287,6 +305,76 @@ Q = [
          expected_items=[], expected_numbers=[], expected_chunks=[],
          must_cite=[], evidence=[{"absent": "推薦"}],
          reference_answer="沒有廠商推薦的資料，建議洽輔具資源中心。"),
+
+    # ---------- 2026-11 補充：醫療輔具、長照、對照表、代碼、區公所 ----------
+    dict(id="med-01", type="金額", question="一般戶申請氧氣製造機最多補助多少？可以用幾年？",
+         expected_items=[], expected_numbers=[12500, 5], expected_chunks=[f"{MEDSTD} 醫療輔具編碼5至6"],
+         must_cite=["氧氣製造機"], evidence=[med(6, "amount_general", 12500), med(6, "min_years_text", "5")],
+         reference_answer="氧氣製造機（醫療輔具編碼 6）一般戶最高 12,500 元，最低使用年限 5 年；由衛生局審核。"),
+    dict(id="med-02", type="金額", question="低收入戶要買雙相陽壓呼吸器，補助上限是多少？",
+         expected_items=[], expected_numbers=[140000], expected_chunks=[f"{MEDSTD} 醫療輔具編碼8至9"],
+         must_cite=["雙相陽壓呼吸器"], evidence=[med(9, "amount_low_income", 140000)],
+         reference_answer="雙相陽壓呼吸器 Bi-PAP（醫療輔具編碼 9）低收入戶最高 140,000 元。"),
+    dict(id="med-03", type="金額", question="中低收入戶做右小腿的壓力衣補助多少？多久可以再申請？",
+         expected_items=[], expected_numbers=[1100], expected_chunks=[f"{MEDSTD} 醫療輔具編碼11至21"],
+         must_cite=["壓力衣"], evidence=[med(18, "amount_mid_low_income", 1100), med(18, "min_years_text", "6個月")],
+         reference_answer="壓力衣 H 款右小腿（醫療輔具編碼 18）中低收入戶最高 1,100 元，最低使用年限 6 個月。"),
+    dict(id="med-04", type="文件", question="申請氧氣製造機要準備哪些文件？",
+         expected_items=[], expected_numbers=[], expected_chunks=[f"{HEALTH}：申請應備文件"],
+         must_cite=[], evidence=[chunk(f"{HEALTH}：申請應備文件", "三個月內的醫療輔具評估報告正本：申請雙相陽壓呼吸器、單相陽壓呼吸器、氧氣製造機")],
+         reference_answer="身心障礙證明與身分證影本、印章；低收或中低收證明（是的話）；三個月內醫師診斷證明書；"
+                          "氧氣製造機另需三個月內醫療輔具評估報告；切結書及委託書。向戶籍地區公所申請。"),
+    dict(id="med-05", type="流程", question="醫療輔具核准後，要怎麼請款？",
+         expected_items=[], expected_numbers=[], expected_chunks=[f"{HEALTH}：核定後核銷請款"],
+         must_cite=[], evidence=[chunk(f"{HEALTH}：核定後核銷請款", "申請人的存摺封面影本")],
+         reference_answer="核定後儘速帶核定公文影本、存摺封面影本、發票或收據正本、輔具照片、保固書影本等，"
+                          "到戶籍地區公所辦理核銷請款。"),
+    dict(id="ltc-01", type="金額", question="長照的一般戶買輕量化輪椅，自己要付多少錢？",
+         expected_items=[], expected_numbers=[4000, 1200], expected_chunks=["長照照顧組合表 EC02", f"{LTCSUM}：怎麼算"],
+         must_cite=["EC02"], evidence=[ltc("EC02", "buy_limit", 4000),
+                                       chunk(f"{LTCSUM}：怎麼算", "給付上限 4,000 元，部分負擔 30% 是 1,200 元")],
+         reference_answer="長照 EC02 輪椅-B 款（輕量化）購置給付上限 4,000 元；一般戶是第三類，部分負擔 30%，"
+                          "在上限內自付 1,200 元，超過上限的部分也要自付。"),
+    dict(id="ltc-02", type="金額", question="用長照租電動輪椅，每個月補助多少？",
+         expected_items=[], expected_numbers=[2500], expected_chunks=["長照照顧組合表 EC11"],
+         must_cite=["EC11"], evidence=[ltc("EC11", "rent_limit", 2500), ltc("EC11", "payment", "限租賃")],
+         reference_answer="長照 EC11 電動輪椅只能租賃，每月給付上限 2,500 元，再依身分別自付 0%、10% 或 30%。"),
+    dict(id="ltc-03", type="金額", question="長照的輔具和居家無障礙，三年總共可以補助多少？",
+         expected_items=[], expected_numbers=[40000, 60000], expected_chunks=[f"{LTCSUM}：給付額度"],
+         must_cite=[], evidence=[chunk(f"{LTCSUM}：給付額度", "第一組：3 年 40,000 元"),
+                                 chunk(f"{LTCSUM}：給付額度", "第二組：3 年 60,000 元")],
+         reference_answer="3 年一筆額度：第一組 40,000 元；第二組 60,000 元（只限部分項目，居家無障礙最多 2 萬元），兩組擇一。"),
+    dict(id="ltc-04", type="金額", question="我是長照第二類，租移位機一個月要自付多少？",
+         expected_items=[], expected_numbers=[2000, 200], expected_chunks=["長照照顧組合表 ED07"],
+         must_cite=["ED07"], evidence=[ltc("ED07", "rent_limit", 2000),
+                                       {"ltc_copay": "ED07", "field": "rent_limit", "category": "第二類", "value": 200},
+                                       chunk(f"{LTCSUM}：部分負擔", "第二類：10%")],
+         reference_answer="長照 ED07 移位機租賃每月上限 2,000 元，第二類部分負擔 10%，每月自付 200 元。"),
+    dict(id="ltc-05", type="資格", question="我已經用身障補助買了輪椅，還能再用長照申請輪椅嗎？",
+         expected_items=[], expected_numbers=[], expected_chunks=[f"{CMP}：輪椅"],
+         must_cite=[], evidence=[chunk(f"{CMP}：輪椅", "於最低使用年限內不可重複補助")],
+         reference_answer="不行。身障輔具的輪椅（項次 4 至 11）和長照 EC01 至 EC06 在最低使用年限內不可重複補助。"),
+    dict(id="ltc-06", type="資格", question="身障補助買過單支拐杖，長照還能補助拐杖嗎？",
+         expected_items=[], expected_numbers=[], expected_chunks=[f"{CMP}：單支拐杖"],
+         must_cite=[], evidence=[chunk(f"{CMP}：單支拐杖", "「42、43」與「EB01、EB02」於最低使用年限內可同時申請")],
+         reference_answer="可以。單支拐杖（項次 42、43）和長照 EB01、EB02 在最低使用年限內可同時申請。"),
+    dict(id="ltc-07", type="流程", question="長照輔具要打哪支電話申請？",
+         expected_items=[], expected_numbers=[1966], expected_chunks=[f"{LTCSUM}：申請窗口", f"{GUIDE}：承辦人員及"],
+         must_cite=[], evidence=[chunk(f"{LTCSUM}：申請窗口", "長期照顧專線 1966")],
+         reference_answer="洽長照個管師或撥長期照顧專線 1966，由長期照顧管理中心評估長照需要等級。"),
+    dict(id="code-01", type="資格", question="基準表寫補助對象要有 b710a，那是什麼意思？",
+         expected_items=[], expected_numbers=[], expected_chunks=["身心障礙鑑定向度代碼：神經、肌肉、骨骼"],
+         must_cite=[], evidence=[chunk("身心障礙鑑定向度代碼：神經、肌肉、骨骼", "b710a：關節移動的功能(上肢)")],
+         reference_answer="b710a 是身心障礙鑑定向度「關節移動的功能（上肢）」，屬第七類神經、肌肉、骨骼之移動相關構造及其功能。"),
+    dict(id="code-02", type="資格", question="我的舊身障手冊寫 05，現在算第幾類？",
+         expected_items=[], expected_numbers=[], expected_chunks=["身心障礙類別新舊制對照"],
+         must_cite=[], evidence=[chunk("身心障礙類別新舊制對照", "【05】肢體障礙者")],
+         reference_answer="舊制 05 是肢體障礙者，對應現制第七類（神經、肌肉、骨骼之移動相關構造及其功能）。"),
+    dict(id="dist-01", type="流程", question="我住永康區，身障輔具要去哪裡申請？",
+         expected_items=[], expected_numbers=[], expected_chunks=["臺南市區公所連絡資訊：永康區"],
+         must_cite=[], evidence=[chunk("臺南市區公所連絡資訊：永康區", "臺南市永康區中山南路655號"),
+                                 chunk("臺南市區公所連絡資訊：永康區", "(06)2010308")],
+         reference_answer="向戶籍所在地的永康區公所申請：臺南市永康區中山南路 655 號，電話 (06)2010308 轉社會課。"),
 ]
 
 if __name__ == "__main__":
