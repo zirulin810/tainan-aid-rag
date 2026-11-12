@@ -42,7 +42,7 @@ const STYLE = /* css */ `
 .ball, .panel { font-family: var(--tac-font); color: var(--tac-ink); }
 * { box-sizing: border-box; }
 button { font: inherit; cursor: pointer; }
-button:focus-visible, textarea:focus-visible, a:focus-visible {
+button:focus-visible, a:focus-visible {
   outline: 3px solid var(--tac-accent-text); outline-offset: 2px;
 }
 
@@ -70,9 +70,7 @@ header {
   display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 16px;
   background: var(--tac-accent); color: var(--tac-accent-ink);
 }
-header .titles { flex: 1; min-width: 0; }
-header h2 { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.3; }
-header p { margin: 0; font-size: 12.5px; opacity: .85; }
+header h2 { flex: 1; min-width: 0; margin: 0; font-size: 16px; font-weight: 700; line-height: 1.3; }
 .close { border: 0; background: transparent; color: inherit; width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; }
 .close svg { width: 20px; height: 20px; }
 .close:hover { background: rgba(255,255,255,.15); }
@@ -109,6 +107,8 @@ textarea {
   border: 1px solid var(--tac-line); border-radius: 10px; padding: 8px 10px; max-height: 120px; line-height: 1.5;
   overflow-y: hidden; /* 高度會跟著內容長；只有超過 max-height 才出現捲軸，見 onInput */
 }
+/* 點進輸入框時只把框線換成品牌橘，不加外圈 */
+textarea:focus { outline: none; border-color: var(--tac-accent); }
 .send { flex: none; width: 42px; height: 42px; border: 0; border-radius: 10px; background: var(--tac-accent); color: var(--tac-accent-ink); display: grid; place-items: center; }
 .send svg { width: 20px; height: 20px; }
 .send:disabled { opacity: .4; cursor: default; }
@@ -146,18 +146,15 @@ export class TainanAidChat extends HTMLElement {
       <button class="ball" type="button" aria-label="開啟輔具補助問答" aria-expanded="false">${ICON_CHAT}</button>
       <section class="panel" role="dialog" aria-label="輔具補助問答" hidden>
         <header>
-          <div class="titles">
-            <h2>輔具補助小幫手</h2>
-            <p>臺南市身心障礙者輔具補助問答</p>
-          </div>
+          <h2>臺南輔具補助小幫手</h2>
           <button class="close" type="button" aria-label="關閉">${ICON_CLOSE}</button>
         </header>
         <div class="log" aria-live="polite"></div>
         <form>
-          <textarea id="tac-input" rows="1" maxlength="${MAX_CHARS}" placeholder="例如：電動輪椅可以補助多少？" aria-label="輸入問題"></textarea>
+          <textarea id="tac-input" rows="1" maxlength="${MAX_CHARS}" aria-label="輸入問題"></textarea>
           <button class="send" type="submit" aria-label="送出" disabled>${ICON_SEND}</button>
         </form>
-        <div class="foot">回答僅供參考，以臺南市政府社會局核定為準。對話不會被儲存。</div>
+        <div class="foot">回答僅供參考，以臺南市政府社會局核定為準。</div>
       </section>`;
     const $ = <T extends Element>(s: string) => this.root.querySelector(s) as T;
     this.els = {
@@ -181,15 +178,21 @@ export class TainanAidChat extends HTMLElement {
       e.preventDefault();
       void this.ask(this.els.input.value);
     });
+    // 點頁面其他地方就關閉。事件從 Shadow DOM 冒出來時 target 會變成元件本身，
+    // 所以用 composedPath 判斷點的是不是懸浮球或對話框
+    document.addEventListener("pointerdown", (e) => {
+      if (!this.els.panel.hidden && !e.composedPath().includes(this)) this.toggle(false, false);
+    });
     this.showWelcome();
   }
 
-  toggle(open = this.els.panel.hidden): void {
+  /** refocus：關閉時把焦點移回懸浮球（鍵盤操作用）；點外面關閉時不搶走焦點 */
+  toggle(open = this.els.panel.hidden, refocus = true): void {
     this.els.panel.hidden = !open;
     this.els.ball.setAttribute("aria-expanded", String(open));
     this.els.ball.setAttribute("aria-label", open ? "關閉輔具補助問答" : "開啟輔具補助問答");
     if (open) this.els.input.focus();
-    else this.els.ball.focus();
+    else if (refocus) this.els.ball.focus();
   }
 
   private onInput(): void {

@@ -51,6 +51,22 @@ describe("懸浮球", () => {
     expect(one(el, ".ball").getAttribute("aria-expanded")).toBe("true");
   });
 
+  it("點頁面其他地方會關閉，點對話框裡面不會", () => {
+    const outside = document.createElement("p");
+    document.body.append(outside);
+    const el = mount();
+    const press = (target: Element) =>
+      target.dispatchEvent(new Event("pointerdown", { bubbles: true, composed: true }));
+    one(el, ".ball").click();
+
+    press(one(el, "textarea"));
+    expect(one(el, ".panel").hidden).toBe(false);
+
+    press(outside);
+    expect(one(el, ".panel").hidden).toBe(true);
+    expect(one(el, ".ball").getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("串流回答逐段顯示，結束後附出處", async () => {
     const fetchMock = vi.fn().mockResolvedValue(sseResponse([
       ["token", { text: "**最高 25,000 元**" }],
