@@ -4,11 +4,12 @@ uv run python -m eval.answers --model anthropic:claude-haiku-5-5
 uv run python -m eval.answers --model anthropic:claude-sonnet-5-5 --limit 3   # 先試跑幾題
 uv run python -m eval.answers --report                                        # 彙整所有結果
 uv run python -m eval.answers --rescore --rejudge oos-02                      # 標準答案改過時重新計分
+uv run python -m eval.answers --model anthropic:claude-sonnet-5-5 --ids amt-09  # 只重跑幾題，其餘保留
 
 評分分兩種：
 1. 規則評分（不花錢，結果固定）
    - 數字：expected_numbers 都有出現在回答裡（「2 萬 5,000」也算 25000）
-   - 出處：must_cite 都有出現
+   - 出處：must_cite 都有出現在回答或附給民眾的出處清單（提示詞要求出處不寫在回答最後，改由系統附上）
    - 項次：expected_items 都有提到
    - 免責聲明：有「僅供參考」
    - 相關提問：回答最後有 2 到 3 個「【相關提問】」
@@ -26,7 +27,7 @@ from pathlib import Path
 from pydantic import BaseModel, Field
 from pydantic_ai import Agent, NativeOutput
 
-from app.citations import articles_in, items_in
+from app.citations import articles_in, items_in, pick_citations
 from app.suggestions import split_suggestions
 
 QUESTIONS = Path("eval/questions.jsonl")
@@ -66,15 +67,17 @@ def cited(c: str, answer: str) -> bool:
     return _compact(c) in _compact(answer)
 
 
-def score(q: dict, answer: str, suggestions: list[str] | None = None) -> dict:
+def score(q: dict, answer: str, suggestions: list[str] | None = None,
+          citations: list[str] | None = None) -> dict:
     nums, items = numbers_in(answer), items_in(answer)
+    cite_text = answer + "\n" + "\n".join(citations or [])
     s = {"disclaimer": "僅供參考" in answer}
     if suggestions is not None:
         s["suggestions"] = 2 <= len(suggestions) <= 3
     if q["expected_numbers"]:
         s["numbers"] = all(n in nums for n in q["expected_numbers"])
     if q["must_cite"]:
-        s["citation"] = all(cited(c, answer) for c in q["must_cite"])
+        s["citation"] = all(cited(c, cite_text) for c in q["must_cite"])
     if q["expected_items"]:
         s["items"] = all(n in items for n in q["expected_items"])
     return s
@@ -121,15 +124,23 @@ def load() -> list[dict]:
     return [json.loads(l) for l in QUESTIONS.read_text(encoding="utf-8").splitlines() if l]
 
 
-def run(model: str, limit: int | None) -> Path:
+def run(model: str, limit: int | None, ids: list[str] | None = None) -> Path:
     from app.agent import Deps, agent
     from app.db import connect
 
     qs = load()[:limit] if limit else load()
     out = RESULTS / f"{model.split(':')[-1]}.jsonl"
     out.parent.mkdir(parents=True, exist_ok=True)
+    kept: list[dict] = []
+    if ids:
+        # 只重跑指定題目：其餘題目保留原本的結果，重跑的題目整筆取代
+        qs = [q for q in qs if q["id"] in ids]
+        order = {q["id"]: n for n, q in enumerate(load())}
+        kept = [json.loads(l) for l in out.read_text(encoding="utf-8").splitlines() if l]
+        kept = [r for r in kept if r["id"] not in ids]
     total = 0.0
-    with connect() as conn, out.open("w", encoding="utf-8", newline="\n") as f:
+    new_rows: list[dict] = []
+    with connect() as conn:
         for i, q in enumerate(qs, 1):
             today = date.fromisoformat(q["as_of"]) if q.get("as_of") else date(2026, 11, 11)
             t0 = time.perf_counter()
@@ -137,34 +148,45 @@ def run(model: str, limit: int | None) -> Path:
             seconds = time.perf_counter() - t0
             # 相關提問另外記，評分與評審只看正文（民眾看到的回答也是這樣）
             answer, suggestions = split_suggestions(r.output)
+            tool_results = [(p.tool_name, p.content) for m in r.all_messages() for p in m.parts
+                            if getattr(p, "part_kind", "") == "tool-return"]
+            citations = [c["title"] for c in pick_citations(answer, tool_results)]
             c = cost(model, r.usage.input_tokens, r.usage.output_tokens)
             verdict, judge_cost = run_judge(q, answer)
             total += c + judge_cost
             row = {
                 "id": q["id"], "type": q["type"], "model": model, "answer": answer, "suggestions": suggestions,
+                "citations": citations,
                 "tools": [p.tool_name for m in r.all_messages() for p in m.parts
                           if getattr(p, "part_kind", "") == "tool-call"],
                 "input_tokens": r.usage.input_tokens, "output_tokens": r.usage.output_tokens,
                 "cost_usd": c, "judge_cost_usd": judge_cost, "seconds": round(seconds, 1),
-                "score": score(q, answer, suggestions),
+                "score": score(q, answer, suggestions, citations),
                 "judge": verdict.model_dump(),
             }
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
-            f.flush()
+            new_rows.append(row)
             mark = "✓" if verdict.correct else "✗"
             print(f"[{i}/{len(qs)}] {mark} {q['id']} {seconds:.0f}s ${c:.4f}（累計含評審 ${total:.3f}）")
+    rows = kept + new_rows
+    if ids:
+        rows.sort(key=lambda r: order[r["id"]])
+    out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8", newline="\n")
     return out
 
 
-def rescore(rejudge: list[str]) -> None:
-    """用存好的回答重新計分；rejudge 列出的題目重新請評審評（標準答案改過時用）。"""
+def rescore(rejudge: list[str], model: str | None = None) -> None:
+    """用存好的回答重新計分；rejudge 列出的題目重新請評審評（標準答案改過時用）。
+
+    有指定 model 時只處理那個模型的結果檔，備份與其他模型的檔案不動。
+    """
     qs = {q["id"]: q for q in load()}
-    for path in sorted(RESULTS.glob("*.jsonl")):
+    paths = [RESULTS / f"{model.split(':')[-1]}.jsonl"] if model else sorted(RESULTS.glob("*.jsonl"))
+    for path in paths:
         rows = [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l]
         for r in rows:
             q = qs[r["id"]]
             r["type"] = q["type"]
-            r["score"] = score(q, r["answer"], r.get("suggestions"))
+            r["score"] = score(q, r["answer"], r.get("suggestions"), r.get("citations"))
             if r["id"] in rejudge:
                 verdict, c = run_judge(q, r["answer"])
                 r["judge"], r["judge_cost_usd"] = verdict.model_dump(), c
@@ -222,10 +244,11 @@ if __name__ == "__main__":
     p.add_argument("--report", action="store_true")
     p.add_argument("--rescore", action="store_true", help="用存好的回答重新計分，不重跑回答")
     p.add_argument("--rejudge", nargs="*", default=[], help="搭配 --rescore，重新請評審評這些題目")
+    p.add_argument("--ids", nargs="*", help="只重跑這些題目，其餘結果保留")
     a = p.parse_args()
     if a.rescore:
-        rescore(a.rejudge)
+        rescore(a.rejudge, a.model)
     elif a.report:
         print(report())
     else:
-        run(a.model, a.limit)
+        run(a.model, a.limit, a.ids)

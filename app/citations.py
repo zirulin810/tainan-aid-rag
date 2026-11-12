@@ -43,7 +43,17 @@ def articles_in(text: str) -> set[int]:
     return found
 
 
-def _mentioned(title: str, answer: str, articles: set[int], items: set[int]) -> bool:
+def _overlap(content: str, answer: str, n: int = 6) -> int:
+    """段落和回答共有幾個不同的 n 字片段。模型會改寫原文，但「身分證或戶口名簿」這種名詞片段會留下來。"""
+    a, c = _compact(answer), _compact(content)
+    grams = {c[i:i + n] for i in range(len(c) - n + 1)}
+    return sum(1 for g in grams if g in a)
+
+
+MIN_OVERLAP = 6   # 說明頁段落：共有 6 個以上的 6 字片段，才算回答用到它
+
+
+def _mentioned(title: str, answer: str, articles: set[int], items: set[int], content: str = "") -> bool:
     """這個檢索段落有沒有被回答用到。"""
     if m := re.search(r"第(\d+)條$", title):                  # 法規：看條號
         return int(m.group(1)) in articles
@@ -52,8 +62,13 @@ def _mentioned(title: str, answer: str, articles: set[int], items: set[int]) -> 
         return bool(items & set(range(lo, hi + 1)))
     if m := re.search(r"(第[一二三四五六七八九十]+點)$", title):  # 臺南市要點：看點次
         return m.group(1) in _compact(answer)
-    if "：" in title:                                          # 說明頁：看段落名稱
-        return _compact(title.split("：")[-1]) in _compact(answer)
+    if "舊制" in title and "舊制" not in answer:               # 新舊制對照：回答有談到舊制才附
+        return False
+    if "：" in title:                                          # 說明頁：看段落名稱，或內容被改寫引用
+        name_hit = _compact(title.split("：")[-1]) in _compact(answer)
+        if title.startswith("臺南市區公所連絡資訊"):             # 37 區共用同一句說明，只看區名
+            return name_hit
+        return name_hit or _overlap(content, answer) >= MIN_OVERLAP
     return False
 
 
@@ -89,7 +104,7 @@ def pick_citations(answer: str, tool_results: list[tuple[str, object]]) -> list[
         if tool == "search_regulations" and isinstance(result, list):
             for hit in result:
                 title, url = hit["title"], hit["source_url"]
-                if not _mentioned(title, answer, articles, items):
+                if not _mentioned(title, answer, articles, items, hit.get("content", "")):
                     continue
                 if m := re.search(r"項次(\d+)(?:至(\d+))?", title):
                     lo, hi = int(m.group(1)), int(m.group(2) or m.group(1))

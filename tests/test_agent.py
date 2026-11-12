@@ -33,9 +33,9 @@ def run(db, tool, args, today=date(2026, 11, 10)):
         return tool_return(agent.run_sync("問題", deps=Deps(conn=db, today=today)))
 
 
-def test_agent_has_three_tools():
+def test_agent_tools():
     assert set(agent._function_toolset.tools) == {
-        "search_regulations", "lookup_aid_item", "check_eligibility"}
+        "search_regulations", "lookup_aid_item", "lookup_medical_item", "lookup_ltc_item", "check_eligibility"}
 
 
 def test_instructions_require_sources_and_fallback():

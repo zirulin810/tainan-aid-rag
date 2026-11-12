@@ -94,10 +94,10 @@ def test_districts():
 
 
 def test_icf_codes_cover_aid_table():
-    text = "\n".join(d[2] for d in extra_docs.icf_codes())
+    titles = [d[1] for d in extra_docs.icf_codes()]
     for code in ["b710a", "b730b", "s750", "b167", "b330", "s810"]:
-        assert f"{code}：" in text
-    assert "b167：語言功能" in text
+        assert any(f" {code}：" in t for t in titles), code
+    assert "身心障礙鑑定向度代碼 b167：語言功能（口語理解、口語表達、閱讀、書寫）" in titles
 
 
 def test_disability_categories():
@@ -120,3 +120,28 @@ def test_citations_for_medical_and_ltc():
         {"title": "醫療復健費用及醫療輔具補助標準：氧氣製造機", "url": MEDICAL_TABLE_URL},
         {"title": "長期照顧服務申請及給付辦法 附表四 照顧組合表 EC02", "url": LTC_TABLE_URL},
     ]
+
+
+def test_old_system_comparison_cited_only_when_discussed():
+    def results(title):
+        return [("search_regulations", [{"title": title, "content": "", "source_url": "u"}])]
+    old = "身障輔具新制與舊制對照表：輪椅"
+    assert pick_citations("輪椅年限內不可重複補助。", results(old)) == []
+    assert pick_citations("舊制的輪椅和新制的輪椅不可重複補助。", results(old)) == [{"title": old, "url": "u"}]
+
+
+def test_guide_cited_when_paraphrased():
+    content = ("1. 申請表\n2. 身心障礙者身分證或戶口名簿影本及印章\n3. 身心障礙證明影本\n"
+               "4. 申請日前3個月內之診斷證明書或輔具評估報告書\n5. 身心障礙者本人或家屬之存摺封面影本及印章")
+    hit = {"title": "臺南市社會局 身心障礙者輔具費用補助說明：應備文件", "content": content, "source_url": "u"}
+    answer = ("要準備：申請表、身分證或戶口名簿影本和印章、身心障礙證明影本、"
+              "申請日前 3 個月內的診斷證明書或輔具評估報告書、存摺封面影本。")
+    assert pick_citations(answer, [("search_regulations", [hit])]) == [{"title": hit["title"], "url": "u"}]
+    assert pick_citations("電動輪椅最高 25,000 元。", [("search_regulations", [hit])]) == []
+
+
+def test_district_needs_district_name():
+    content = "臺南市永康區公所，地址：臺南市永康區中山南路655號。身障輔具與醫療輔具補助都向戶籍所在地的區公所申請。"
+    hit = {"title": "臺南市區公所連絡資訊：永康區", "content": content, "source_url": "u"}
+    assert pick_citations("身障輔具與醫療輔具補助都向戶籍所在地的區公所申請。", [("search_regulations", [hit])]) == []
+    assert pick_citations("請到永康區公所申請。", [("search_regulations", [hit])]) != []

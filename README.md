@@ -41,6 +41,14 @@ uv run python -m ingest.parse_table
 * 可重複執行，不會產生重複資料；加 `--skip-db` 只產出 JSON
 
 ```bash
+uv run python -m ingest.parse_medical
+uv run python -m ingest.parse_ltc
+```
+
+* 醫療輔具補助標準（衛生局，25 項）寫入 `medical_items`；長照照顧組合表的輔具 E 碼與居家無障礙 F 碼（76 項）寫入 `ltc_items`
+* 這兩份的品項由查表工具回答，不放進檢索；知識庫只放衛生局申請說明、長照額度與部分負擔、對照表等文字
+
+```bash
 uv run python -m ingest.load_chunks
 ```
 
@@ -56,7 +64,8 @@ uv run python -m app.cli
 
 * 要先在 `.env` 填 `ANTHROPIC_API_KEY`，模型是 Claude Sonnet 5.5（評估結果見 `eval/report.md`），按用量計費
 * 每月最多回答 100 題（`.env` 的 `MONTHLY_QUESTION_LIMIT` 可改），超過就回覆洽詢窗口，不再呼叫 Claude；只記題數與費用，不記內容
-* Agent 有三個工具：`search_regulations`（混合檢索）、`lookup_aid_item`（查基準表）、`check_eligibility`（規則判斷）
+* Agent 有五個工具：`search_regulations`（混合檢索）、`lookup_aid_item`（查身障基準表）、`lookup_medical_item`（查醫療輔具）、`lookup_ltc_item`（查長照 E、F 碼並算自付額）、`check_eligibility`（規則判斷）
+* 回答最後附「【相關提問】」，後端拆出來放進 `done` 事件，懸浮球畫成按鈕
 * 對話只存在記憶體，結束程式就消失
 
 ### 後端 API
@@ -65,7 +74,8 @@ uv run python -m app.cli
 uv run uvicorn app.main:app --port 8000
 ```
 
-* `POST /api/chat`：body 為 `{"messages": [{"role": "user", "content": "問題"}]}`，用 SSE 串流回傳 `token`、`done`（附出處）或 `error` 事件
+* `POST /api/chat`：body 為 `{"messages": [{"role": "user", "content": "問題"}]}`，用 SSE 串流回傳 `token`、`done`（附出處與相關提問）或 `error` 事件
+* `GET /api/ping`：查一次資料庫，給 GitHub Actions 定時喚醒用
 * `GET /api/health`：健康檢查
 * 防護：民眾每則最多 500 字、最多 10 輪；CORS 只允許 `ALLOWED_ORIGINS`；同一 IP 每分鐘 10 題；每月題數上限
 * 日誌只記延遲、token 數與費用，不記對話內容
@@ -98,7 +108,7 @@ npm run preview   # 打包後的嵌入測試頁 http://localhost:5173/demo.html
 uv run python -m eval.retrieval --compare
 ```
 
-* 測試題在 `eval/questions.jsonl`（由 `eval/build_questions.py` 產生），共 45 題，分金額、資格、流程、文件、超出範圍五類
+* 測試題在 `eval/questions.jsonl`（由 `eval/build_questions.py` 產生），共 60 題，分金額、資格、流程、文件、超出範圍五類；含醫療輔具、長照、對照表等 15 題
 * 每題都附上依據，`tests/test_eval_set.py` 會逐一對照原始資料
 * 這個指令計算檢索的 Hit@5，不呼叫 LLM，不花錢
 
@@ -122,6 +132,8 @@ uv run python -m eval.retrieval --compare
 ```bash
 uv run python -m ingest.with_supabase ingest.apply_schema
 uv run python -m ingest.with_supabase ingest.parse_table
+uv run python -m ingest.with_supabase ingest.parse_medical
+uv run python -m ingest.with_supabase ingest.parse_ltc
 uv run python -m ingest.with_supabase ingest.load_chunks
 uv run python -m ingest.with_supabase eval.retrieval --compare
 ```

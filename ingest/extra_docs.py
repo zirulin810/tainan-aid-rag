@@ -46,50 +46,20 @@ def _sections(text: str) -> list[tuple[str, str]]:
 # ---------- 醫療輔具 ----------
 
 def medical() -> list[Doc]:
-    items = json.loads((PROCESSED / "medical_items.json").read_text(encoding="utf-8"))
-    docs: list[Doc] = []
-    groups: dict[str, list[dict]] = {}
-    for it in items:
-        groups.setdefault(it["rules"], []).append(it)
-    for rules, members in groups.items():
-        lines = [f"{m['section']}編碼{m['no']} {m['name']}：低收入戶最高 {m['amount_low_income']:,} 元、"
-                 f"中低收入戶 {m['amount_mid_low_income']:,} 元、一般戶 {m['amount_general']:,} 元，"
-                 f"最低使用年限 {m['min_years_text']}" for m in members]
-        first, last = members[0]["no"], members[-1]["no"]
-        span = f"{members[0]['section']}編碼{first}" + (f"至{last}" if last != first else "")
-        title = f"醫療復健費用及醫療輔具補助標準 {span}：{_short(members[0]['name'])}"
-        docs.append(("medical_rules", title, "\n".join(lines) + "\n補助條件：\n" + rules,
-                     MEDICAL_LAW_URL, date(2021, 6, 17)))
+    """醫療輔具的品項、金額與補助條件由 lookup_medical_item 查表回傳，不放進檢索；
+    放進來反而會把「診斷證明書」這類問題的法規段落擠出前 5 名。這裡只放衛生局的申請與核銷說明。"""
     guide = (RAW / "醫療輔具" / "臺南市衛生局_醫療輔具申請與核銷說明.txt").read_text(encoding="utf-8")
-    for heading, body in _sections(guide):
-        docs.append(("guide", f"臺南市衛生局 醫療輔具補助說明：{heading}", body, HEALTH_URL, date(2023, 2, 1)))
-    return docs
+    return [("guide", f"臺南市衛生局 醫療輔具補助說明：{heading}", body, HEALTH_URL, date(2023, 2, 1))
+            for heading, body in _sections(guide)]
 
 
 # ---------- 長照 ----------
 
 def ltc() -> list[Doc]:
-    items = json.loads((PROCESSED / "ltc_items.json").read_text(encoding="utf-8"))
-    docs: list[Doc] = []
+    """長照品項由 lookup_ltc_item 查表回傳；這裡只放通則、給付額度與部分負擔。"""
     general = (PROCESSED / "ltc_rules.txt").read_text(encoding="utf-8")
-    docs.append(("ltc_rules", "長照照顧組合表 輔具及居家無障礙通則：居家無障礙", general, LTC_LAW_URL,
-                 date(2025, 6, 19)))
-    groups: dict[str, list[dict]] = {}
-    for it in items:
-        groups.setdefault(it["rules"], []).append(it)
-    for rules, members in groups.items():
-        def price(m: dict) -> str:
-            parts = []
-            if m["buy_limit"]:
-                parts.append(f"購置上限 {m['buy_limit']:,} 元")
-            if m["rent_limit"]:
-                parts.append(f"租賃每月上限 {m['rent_limit']:,} 元")
-            years = f"，購置最低使用年限 {m['min_years']:g} 年" if m["min_years"] else ""
-            return f"{m['code']} {m['name']}（{m['payment']}）：{'、'.join(parts)}{years}"
-        span = members[0]["code"] + (f"至{members[-1]['code']}" if len(members) > 1 else "")
-        title = f"長照照顧組合表 {span}：{_short(members[0]['name'])}"
-        docs.append(("ltc_rules", title, "\n".join(price(m) for m in members) + "\n組合內容及說明：\n" + rules,
-                     LTC_LAW_URL, date(2025, 6, 19)))
+    docs: list[Doc] = [("ltc_rules", "長照照顧組合表 輔具及居家無障礙通則：居家無障礙", general, LTC_LAW_URL,
+                        date(2025, 6, 19))]
     summary = (RAW / "長照" / "輔具額度與部分負擔_整理.txt").read_text(encoding="utf-8")
     for heading, body in _sections(summary):
         docs.append(("guide", f"長照輔具額度與部分負擔：{heading}", body, LTC_LAW_URL, date(2025, 6, 19)))
@@ -184,13 +154,10 @@ def icf_codes() -> list[Doc]:
                     for c in cells:
                         if (m := re.match(r"^([bs]\d{3}[ab]?)(.+)$", c)) and m.group(1) not in codes:
                             codes[m.group(1)] = (ICF_FIXES.get(m.group(1), m.group(2)), category)
-    by_cat: dict[str, list[str]] = {}
-    for code, (name, cat) in codes.items():
-        by_cat.setdefault(cat, []).append(f"{code}：{name}")
-    intro = ("輔具補助基準表的補助對象常寫成鑑定代碼，例如 b710a、s750。"
-             "b 開頭是身體功能，s 開頭是身體構造；後面的數字是身心障礙鑑定的向度。\n")
-    return [("glossary", f"身心障礙鑑定向度代碼：{cat[2:]}", intro + "\n".join(lines), ICF_URL, date(2026, 6, 29))
-            for cat, lines in by_cat.items()]
+    return [("glossary", f"身心障礙鑑定向度代碼 {code}：{name}",
+             f"基準表裡的【{code}】是身心障礙鑑定向度代碼，意思是「{name}」，屬於{cat[2:]}。"
+             "b 開頭是身體功能，s 開頭是身體構造。", ICF_URL, date(2026, 6, 29))
+            for code, (name, cat) in codes.items()]
 
 
 def disability_categories() -> list[Doc]:
