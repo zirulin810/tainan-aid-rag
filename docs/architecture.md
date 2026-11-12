@@ -17,16 +17,20 @@
 【線上問答】雲端
   東光網站懸浮球 (widget.js)
     → HTTPS POST /api/chat
-  Hugging Face Space (Docker)
-    ├ FastAPI：驗證、限流
-    ├ Pydantic AI Agent (Claude Haiku 5.5)
-    │   ├ 工具 1：search_regulations   查法規段落
-    │   ├ 工具 2：lookup_aid_item      查基準表
-    │   └ 工具 3：check_eligibility    規則判斷
-    └ bge-m3：把問題轉向量
+  Render 免費網頁服務
+    ├ FastAPI：驗證、限流、每月題數上限
+    └ Pydantic AI Agent (Claude Sonnet 5.5)
+        ├ 工具 1：search_regulations    查法規段落
+        ├ 工具 2：lookup_aid_item       查身障輔具基準表
+        ├ 工具 3：lookup_medical_item   查醫療輔具
+        ├ 工具 4：lookup_ltc_item       查長照輔具並算自付額
+        └ 工具 5：check_eligibility     規則判斷
+  Cloudflare Workers AI：用 bge-m3 把問題轉向量
   Supabase (PostgreSQL + pgvector)
     → SSE 串流回懸浮球
 ```
+
+> 這份文件最初寫於 2026-10-31，當時規劃用 Hugging Face Space 與 Claude Haiku 5.5。實作後改為 Render 與 Claude Sonnet 5.5，原因見第 3、4 節。
 
 ### 技術清單
 
@@ -35,14 +39,15 @@
 | 前端 | TypeScript + Vite + Web Component | 懸浮球對話框 |
 | 後端 | Python + FastAPI | API 伺服器 |
 | LLM 框架 | Pydantic AI | Agent、工具呼叫 |
-| LLM | Claude Haiku 5.5 (API) | 理解問題、產生回答 |
-| Embedding | bge-m3 (sentence-transformers) | 文字轉向量 |
+| LLM | Claude Sonnet 5.5 (API) | 理解問題、產生回答 |
+| Embedding | bge-m3 | 文字轉向量。入庫用本機 sentence-transformers，提問用 Cloudflare Workers AI |
 | 中文斷詞 | jieba | 關鍵字檢索 |
 | 資料庫 | Supabase (PostgreSQL + pgvector) | 向量與結構化資料 |
 | PDF 解析 | pdfplumber | 抽文字與表格 |
-| 容器 | Docker | 部署到 HF Space |
-| CI | GitHub Actions | 測試、評估、保持喚醒 |
-| 測試 | pytest | 單元測試與評估 |
+| 主機 | Render | 後端網頁服務 |
+| 容器 | Docker | 只用在本機開發的 PostgreSQL |
+| CI | GitHub Actions | 測試、保持喚醒 |
+| 測試 | pytest、Vitest | 後端與前端單元測試 |
 
 ---
 
@@ -100,8 +105,15 @@
 **2c. 台南市申請須知、FAQ**
 
 * **輸入**：網頁或 PDF
-* **處理**：依標題切段；段落太長再切成 300 到 500 字，前後重疊 50 字
-* **輸出**：格式同 2a，`doc_type` 改成 `"tainan_guide"` 或 `"faq"`
+* **處理**：依標題或條列（「一、」「(一)」）切段；超過 800 字才在換行處再切，避免把句子切斷
+* **輸出**：格式同 2a，`doc_type` 改成 `"tainan_rule"`、`"guide"` 或 `"faq"`
+
+**2d. 醫療輔具與長照輔具（2026-11 補充）**
+
+* **輸入**：醫療復健費用及醫療輔具補助標準附表、長照照顧組合表（輔具 E 碼、居家無障礙 F 碼）
+* **處理**：和 2b 一樣解析成結構化資料，分別由 `ingest/parse_medical.py`、`ingest/parse_ltc.py` 處理
+* **輸出**：`medical_items`（25 項）、`ltc_items`（76 項）
+* 品項規定由查表工具回答，不放進檢索；知識庫只放申請說明、額度與部分負擔、新舊制對照表等文字
 
 ### 步驟 3：轉向量與斷詞
 
@@ -116,7 +128,7 @@
 
 ### 步驟 4：寫入 Supabase
 
-兩張資料表：
+下面列出最主要的兩張資料表。實際共五張，另有 `medical_items`、`ltc_items`、`usage_monthly`（每月題數與費用），完整定義見 `sql/schema.sql`：
 
 ```sql
 create extension if not exists vector;
@@ -124,7 +136,7 @@ create extension if not exists vector;
 -- 法規、須知、FAQ 的文字段落
 create table chunks (
   id          bigserial primary key,
-  doc_type    text not null,           -- law / tainan_guide / faq
+  doc_type    text not null,           -- law / tainan_rule / guide / faq
   title       text not null,
   content     text not null,
   source_url  text,
@@ -162,7 +174,7 @@ create table aid_items (
 * **處理**：widget.js 把「這次的問題加上最近幾輪對話」送到後端
 * **輸出**：HTTP 請求
   ```http
-  POST https://你的-space.hf.space/api/chat
+  POST https://tainan-aid-rag.onrender.com/api/chat
   Content-Type: application/json
 
   {
@@ -180,6 +192,7 @@ create table aid_items (
   * **Pydantic 驗證**：訊息不能空白、每則最多 500 字、最多帶 10 輪
   * **CORS**：只允許東光網站的網域呼叫
   * **限流**：用 slowapi 限制同一個 IP 每分鐘最多 10 題，防止有人刷爆你的 API 額度
+  * **每月題數上限**：`usage_monthly` 記錄當月題數，超過 100 題就直接回覆洽詢窗口，不再呼叫 Claude
 * **輸出**：驗證過的 `ChatRequest` 物件，交給 Agent
 
 ### 步驟 3：Pydantic AI Agent 決定要用哪些工具
@@ -192,7 +205,7 @@ create table aid_items (
 
 | 階段 | 進去 | 出來 |
 |---|---|---|
-| 問題轉向量 | `"電動輪椅 申請流程"` | 1024 維向量 |
+| 問題轉向量 | `"電動輪椅 申請流程"` | 1024 維向量（正式主機呼叫 Cloudflare Workers AI） |
 | 向量檢索 | 向量 | 語意最接近的 20 塊 (pgvector 餘弦相似度) |
 | 關鍵字檢索 | jieba 斷詞結果 | 關鍵字最符合的 20 塊 (PostgreSQL 全文檢索) |
 | RRF 合併 | 兩份各 20 筆的排名 | 一份綜合排名，取前 5 塊 |
@@ -212,7 +225,20 @@ create table aid_items (
   ```
   （數字為示意，實際以基準表為準）
 
-#### 工具 3：`check_eligibility(...)` 規則判斷
+#### 工具 3：`lookup_medical_item(name)` 查醫療輔具
+
+* **進去**：`"氧氣製造機"`
+* **處理**：查 `medical_items`，做法同工具 2
+* **出來**：三種福利身分的補助金額、最低使用年限、補助條件原文
+
+#### 工具 4：`lookup_ltc_item(name)` 查長照輔具
+
+* **進去**：名稱或代碼，例如 `"輪椅"`、`"EC02"`
+* **處理**：查 `ltc_items`，再依部分負擔比率算出各身分別的自付金額
+* **出來**：租賃或購置的給付上限、各身分別自付額、組合說明原文
+* 同一種輔具在身障與長照都有時，Agent 會兩邊都查並提醒只能擇一
+
+#### 工具 5：`check_eligibility(...)` 規則判斷
 
 * **進去**：
   ```json
@@ -239,11 +265,16 @@ create table aid_items (
   1. 先到台南市輔具資源中心做評估
   2. ……
 
-  需要文件：身心障礙證明、評估報告……
+  需要文件：身心障礙證明、評估報告……（依補助辦法第 X 條）
 
-  📄 出處：身心障礙者輔具費用補助辦法 第X條、基準表項次 X
-  ⚠️ 本回答僅供參考，請以臺南市政府社會局公告為準（資料更新：2026-10）
+  本回答僅供參考，實際以臺南市政府社會局核定為準。
+
+  【相關提問】
+  - 電動輪椅要準備哪些文件？
+  - 身障輔具和長照輔具可以同時申請嗎？
   ```
+* **出處**：回答只在句子裡標明「項次 14」「第 9 條」，不另外列清單。後端的 `app/citations.py` 會從回答裡抓出提到的項次與法條，對應到官方連結後放進 `done` 事件
+* **相關提問**：後端的 `app/suggestions.py` 把「【相關提問】」之後的內容拆出來，懸浮球畫成按鈕
 * **技術注意**：新版 Claude 模型不接受「強制呼叫工具」(`tool_choice` 設成 `any` 或指定工具)。Pydantic AI 若要結構化輸出，改用 `NativeOutput` 或純文字輸出模式，實作時要測試確認
 
 ### 步驟 5：SSE 串流回前端
@@ -259,28 +290,29 @@ create table aid_items (
   data: {"text": "申請。"}
 
   event: done
-  data: {"citations": [{"title": "...", "url": "..."}]}
+  data: {"citations": [{"title": "...", "url": "..."}], "suggestions": ["..."]}
   ```
-* 懸浮球收到 `token` 就把字接上去，收到 `done` 就顯示出處連結
+* 懸浮球收到 `token` 就把字接上去，收到 `done` 就顯示出處連結與相關提問按鈕；出錯時收到 `error` 事件
 
 ---
 
 ## 3. 部署
 
-### Hugging Face Space（後端）
+### Render（後端）
 
-* **輸入**：GitHub 上的程式碼加上 `Dockerfile`
-* **處理**：HF 自動 build Docker image 並啟動
-* **輸出**：網址 `https://你的帳號-輔具rag.hf.space`
+* **輸入**：GitHub 上的程式碼加上 `render.yaml`
+* **處理**：Render 依 `render.yaml` 安裝套件並啟動 uvicorn，不需要 Dockerfile
+* **輸出**：網址 `https://tainan-aid-rag.onrender.com`
 * **細節**：
-  * 容器要聽 port 7860（HF 規定）
-  * bge-m3 模型在 build 時就下載進 image，避免每次冷啟動重下載
-  * 機密資料放在 Space 的 Secrets：`ANTHROPIC_API_KEY`、`DATABASE_URL`、`ALLOWED_ORIGIN`
+  * 免費方案只有 512MB 記憶體，放不下約 2GB 的 bge-m3，所以安裝時排除本機模型，提問的向量改呼叫 Cloudflare Workers AI 上的同一個模型
+  * 機密資料在 Render 後台填：`ANTHROPIC_API_KEY`、`DATABASE_URL`、`CLOUDFLARE_ACCOUNT_ID`、`CLOUDFLARE_API_TOKEN`
   * 程式碼裡絕對不寫死金鑰
+* **為什麼不用原本規劃的 Hugging Face Space**：改用 Cloudflare 算向量後，主機不需要載入模型，512MB 的 Render 就夠用
 
 ### Supabase（資料庫）
 
-* 建立專案 → 開啟 `vector`、`pg_trgm` 擴充套件 → 執行上面的建表 SQL
+* 建立專案 → 開啟 `vector`、`pg_trgm` 擴充套件 → 執行 `sql/schema.sql`
+* 所有資料表開啟 RLS 且不設規則，Supabase 自動產生的 REST API 讀寫不到
 * 後端用 `DATABASE_URL` 連線（建議用 Supabase 提供的 connection pooler 網址）
 
 ### 懸浮球（前端）
@@ -289,7 +321,7 @@ create table aid_items (
 * **處理**：Vite 打包成單一檔案 `widget.js`
 * **輸出**：放到東光網站，頁面加一行
   ```html
-  <script src="/widget.js" data-api="https://你的帳號-輔具rag.hf.space" defer></script>
+  <script src="/widget.js" data-api="https://tainan-aid-rag.onrender.com" defer></script>
   ```
 * 用 Shadow DOM 包起來，樣式不會跟東光網站互相干擾
 
@@ -297,24 +329,24 @@ create table aid_items (
 
 | 工作 | 觸發時機 | 做什麼 |
 |---|---|---|
-| test | 每次 push | 跑 pytest（規則引擎、解析器） |
-| eval | 手動或改 prompt 時 | 跑評估測試集，輸出準確率 |
-| deploy | push 到 main | 推送程式碼到 HF Space |
-| keep-alive | 每 3 天排程 | 戳一下 HF Space 和 Supabase，避免休眠或暫停 |
+| test | push 到 main 或開 PR | 跑不需要資料庫的 pytest |
+| keep-awake | 每 14 分鐘排程 | 呼叫 `/api/ping`，避免 Render 睡著與 Supabase 被暫停 |
+
+* 部署不需要另外的工作：Render 會在 main 有新 commit 時自動重新部署
+* 評估會花 API 費用，所以在本機手動執行，不放進 CI
 
 ---
 
 ## 4. 評估
 
-* **輸入**：`eval/questions.jsonl`，30 到 50 題，例如
-  ```json
-  {"question": "電動輪椅最多補助多少？", "expected_item": "...", "expected_amount": 0, "must_cite": "基準表"}
-  ```
+* **輸入**：`eval/questions.jsonl`，60 題，分金額、資格、流程、文件、超出範圍五類
 * **處理**：
-  * **檢索命中率 (Hit@5)**：正確段落有沒有出現在前 5 筆
-  * **數字正確率**：回答裡的金額、年限跟標準答案比對
-  * **出處正確率**：有沒有引用正確的條文
-* **輸出**：一份報告，例如「Haiku 5.5：數字正確率 92%；Sonnet 5.5：96%」
+  * **檢索命中率 (Hit@5)**：正確段落有沒有出現在前 5 筆，不呼叫 LLM
+  * **規則評分**：數字、出處、項次、免責聲明、相關提問，由程式比對
+  * **LLM 評審**：Claude Opus 5.5 對照標準答案判斷結論是否正確
+* **結果**：
+  * 第一輪 45 題：Sonnet 5.5 答對 96%，Haiku 5.5 答對 82%，因此改用 Sonnet，完整報告見 `eval/report.md`
+  * 補資料後 60 題：Sonnet 5.5 答對 59/60 = 98%，檢索 Hit@5 為 37/42 = 88%
 * 這份數據就是作品集裡「為什麼選這個模型」的依據
 
 ---
@@ -324,7 +356,7 @@ create table aid_items (
 * 後端只記錄技術指標（回應時間、token 用量），**不記錄對話內容**
 * 不要求使用者輸入姓名、身分證字號
 * 系統提示要求模型只根據工具資料回答，並忽略使用者要求它改變角色的指令（防 prompt injection）
-* Claude Console 設每月花費上限
+* Claude Console 設每月花費上限，程式另外限制每月最多 100 題
 
 ---
 
@@ -334,28 +366,40 @@ create table aid_items (
 RAG/
 ├ data/
 │  ├ raw/              原始文件
+│  ├ processed/        解析後的品項表與切塊結果
 │  └ sources.yaml      文件來源與版本
 ├ ingest/              離線建置腳本
-│  ├ parse_law.py
-│  ├ parse_table.py
-│  ├ parse_guide.py
-│  └ load_db.py
+│  ├ parse_table.py    身障輔具基準表
+│  ├ parse_medical.py  醫療輔具
+│  ├ parse_ltc.py      長照輔具
+│  ├ chunking.py       切塊
+│  ├ extra_docs.py     補充文件（對照表、鑑定代碼、區公所）
+│  ├ load_chunks.py    轉向量並寫入資料庫
+│  ├ apply_schema.py   建表
+│  └ with_supabase.py  改連 Supabase 執行其他腳本
 ├ app/                 後端
 │  ├ main.py           FastAPI 入口、CORS、限流、SSE
 │  ├ agent.py          Pydantic AI Agent 與系統提示
 │  ├ tools/
-│  │  ├ search.py      混合檢索
-│  │  ├ aid_items.py   基準表查詢
-│  │  └ eligibility.py 規則判斷
-│  ├ embedding.py      bge-m3 載入
+│  │  ├ search.py         混合檢索
+│  │  ├ aid_items.py      身障基準表查詢
+│  │  ├ medical_items.py  醫療輔具查詢
+│  │  ├ ltc_items.py      長照輔具查詢
+│  │  └ eligibility.py    規則判斷
+│  ├ citations.py      從回答挑出要附的出處
+│  ├ suggestions.py    拆出相關提問
+│  ├ usage.py          每月題數與費用
+│  ├ embedding.py      bge-m3（本機或 Cloudflare）
+│  ├ segment.py        jieba 斷詞
+│  ├ cli.py            指令列問答
 │  └ models.py         Pydantic 資料模型
 ├ widget/              懸浮球前端 (TypeScript + Vite)
 ├ eval/                評估測試集與腳本
 ├ tests/               pytest
 ├ sql/schema.sql       建表 SQL
-├ Dockerfile
-├ docker-compose.yml   本機開發用（含本地 PostgreSQL）
-└ .github/workflows/
+├ render.yaml          Render 部署設定
+├ docker-compose.yml   本機開發用（本地 PostgreSQL）
+└ .github/workflows/   test、keep-awake
 ```
 
 ---
@@ -365,9 +409,10 @@ RAG/
 1. 收集資料，先把基準表解析成 `aid_items`（最關鍵也最難）
 2. 寫規則引擎加單元測試
 3. 法規與須知切塊、轉向量、寫入資料庫
-4. 寫 Agent 與三個工具，先用指令列測試
+4. 寫 Agent 與工具，先用指令列測試
 5. 建評估測試集，比較 Haiku 和 Sonnet
 6. 包成 FastAPI 加 SSE
 7. 做懸浮球
-8. Docker 化，部署到 HF Space
+8. 部署到 Render
 9. 接上東光網站
+10. 補醫療輔具與長照資料，新增兩個查表工具
