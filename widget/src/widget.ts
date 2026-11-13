@@ -7,6 +7,7 @@
  */
 
 import { streamChat, type ChatMessage, type Citation } from "./api";
+import { track } from "./analytics";
 import { escapeHtml, renderMarkdown, stripSourcesSection, visibleAnswer } from "./markdown";
 
 const MAX_CHARS = 500;
@@ -184,11 +185,16 @@ export class TainanAidChat extends HTMLElement {
     document.addEventListener("pointerdown", (e) => {
       if (!this.els.panel.hidden && !e.composedPath().includes(this)) this.toggle(false, false);
     });
+    // 出處連結是回答完才畫上去的，用事件委派統一記錄點擊
+    this.els.log.addEventListener("click", (e) => {
+      if ((e.target as Element).closest?.(".sources a")) track("aid_chat_source_click");
+    });
     this.showWelcome();
   }
 
   /** refocus：關閉時把焦點移回懸浮球（鍵盤操作用）；點外面關閉時不搶走焦點 */
   toggle(open = this.els.panel.hidden, refocus = true): void {
+    if (open && this.els.panel.hidden) track("aid_chat_open");
     this.els.panel.hidden = !open;
     this.els.ball.setAttribute("aria-expanded", String(open));
     this.els.ball.setAttribute("aria-label", open ? "關閉輔具補助問答" : "開啟輔具補助問答");
@@ -216,7 +222,7 @@ export class TainanAidChat extends HTMLElement {
       <p>請不要輸入身分證字號、電話等個人資料。</p>
       ${this.chipsHtml(SUGGESTIONS)}`;
     box.querySelectorAll<HTMLButtonElement>(".chip").forEach((chip) =>
-      chip.addEventListener("click", () => void this.ask(chip.textContent ?? "")),
+      chip.addEventListener("click", () => void this.ask(chip.textContent ?? "", "starter")),
     );
   }
 
@@ -238,13 +244,17 @@ export class TainanAidChat extends HTMLElement {
     this.onInput();
   }
 
-  async ask(raw: string): Promise<void> {
+  /** via：問題從哪裡來，只用在統計（打字、歡迎訊息的範例、回答下方的相關提問） */
+  async ask(raw: string, via: "typed" | "starter" | "suggestion" = "typed"): Promise<void> {
     const question = raw.trim().slice(0, MAX_CHARS);
     if (!question || this.busy) return;
     if (!this.api) {
       this.addBubble("error").textContent = "尚未設定問答服務網址（data-api）。";
       return;
     }
+    if (via === "starter") track("aid_chat_starter_click");
+    if (via === "suggestion") track("aid_chat_suggestion_click");
+    track("aid_chat_question");
     this.els.input.value = "";
     this.addBubble("user").textContent = question;
     const bot = this.addBubble("bot");
@@ -262,6 +272,7 @@ export class TainanAidChat extends HTMLElement {
     });
 
     if (result.error) {
+      track("aid_chat_error");
       if (!answer) bot.remove();
       this.addBubble("error").textContent = result.error;
     } else {
@@ -271,7 +282,7 @@ export class TainanAidChat extends HTMLElement {
       const shown = sources ? stripSourcesSection(body) : body;
       bot.innerHTML = renderMarkdown(shown) + sources + this.chipsHtml(result.suggestions ?? []);
       bot.querySelectorAll<HTMLButtonElement>(".chip").forEach((chip) =>
-        chip.addEventListener("click", () => void this.ask(chip.textContent ?? "")),
+        chip.addEventListener("click", () => void this.ask(chip.textContent ?? "", "suggestion")),
       );
       // 只把成功的問答留在記憶體，下一題當上下文；被擋下的上限訊息不算
       if (!result.limited) {

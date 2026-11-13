@@ -174,6 +174,46 @@ describe("懸浮球", () => {
     expect(sent[1]).toEqual({ role: "assistant", content: "最高 5 萬元。" });   // 上下文不含相關提問
   });
 
+  it("送使用事件到 GA4，而且不送任何內容", async () => {
+    const gtag = vi.fn();
+    vi.stubGlobal("gtag", gtag);
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(sseResponse([
+        ["token", { text: "最高 5 萬元。" }],
+        ["done", { citations: [{ title: "基準表 項次14", url: "https://sab.tainan.gov.tw/x" }],
+                   suggestions: ["要準備哪些文件？"] }],
+      ]))
+      .mockResolvedValueOnce(sseResponse([["error", { message: "服務暫時無法使用" }]])));
+    const el = mount();
+    one(el, ".ball").click();
+    one(el, ".close").click();
+    one(el, ".ball").click();                                  // 再打開一次也算
+    (one(el, ".chip") as HTMLButtonElement).click();           // 歡迎訊息的範例問題
+    await vi.waitFor(() => expect(one(el, ".sources a")).not.toBeNull());
+    const link = one(el, ".sources a");
+    link.addEventListener("click", (e) => e.preventDefault()); // 測試裡不真的開新分頁
+    link.click();
+    const bot = all(el, ".msg.bot").at(-1)!;
+    (bot.querySelector(".chip") as HTMLButtonElement).click(); // 相關提問
+    await vi.waitFor(() => expect(one(el, ".msg.error")).not.toBeNull());
+
+    const names = gtag.mock.calls.map((c) => c[1]);
+    expect(names).toEqual([
+      "aid_chat_open", "aid_chat_open",
+      "aid_chat_starter_click", "aid_chat_question", "aid_chat_source_click",
+      "aid_chat_suggestion_click", "aid_chat_question", "aid_chat_error",
+    ]);
+    expect(gtag.mock.calls.every((c) => c[0] === "event" && Object.keys(c[2] ?? {}).length === 0)).toBe(true);
+  });
+
+  it("網站沒有 GA4 時照常運作", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(sseResponse([["done", { citations: [] }]])));
+    const el = mount();
+    one(el, ".ball").click();
+    await el.ask("問題");
+    expect(one(el, ".msg.error")).toBeNull();
+  });
+
   it("出處只接受 http 網址", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(sseResponse([
       ["token", { text: "回答" }],
