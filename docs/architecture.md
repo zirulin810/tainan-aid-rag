@@ -46,7 +46,7 @@
 | PDF 解析 | pdfplumber | 抽文字與表格 |
 | 主機 | Render | 後端網頁服務 |
 | 容器 | Docker | 只用在本機開發的 PostgreSQL |
-| CI | GitHub Actions | 測試、保持喚醒 |
+| CI | GitHub Actions | 自動測試 |
 | 測試 | pytest、Vitest | 後端與前端單元測試 |
 
 ---
@@ -330,10 +330,10 @@ create table aid_items (
 | 工作 | 觸發時機 | 做什麼 |
 |---|---|---|
 | test | push 到 main 或開 PR | 跑不需要資料庫的 pytest |
-| keep-awake | 每 14 分鐘排程 | 呼叫 `/api/ping`，避免 Render 睡著與 Supabase 被暫停 |
 
 * 部署不需要另外的工作：Render 會在 main 有新 commit 時自動重新部署
 * 評估會花 API 費用，所以在本機手動執行，不放進 CI
+* 不做定時喚醒：曾用排程每 14 分鐘呼叫後端，但 GitHub 的排程常被延遲或略過（上線一天半只跑了 6 次），效果不大，2026-11-13 移除。代價是閒置後第一題要多等約半分鐘到 1 分鐘；Supabase 連續一週沒人用會暫停，要到後台手動恢復
 
 ---
 
@@ -399,7 +399,7 @@ RAG/
 ├ sql/schema.sql       建表 SQL
 ├ render.yaml          Render 部署設定
 ├ docker-compose.yml   本機開發用（本地 PostgreSQL）
-└ .github/workflows/   test、keep-awake
+└ .github/workflows/   test
 ```
 
 ---

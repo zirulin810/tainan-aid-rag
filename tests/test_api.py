@@ -64,11 +64,6 @@ def test_health(client):
     assert client.get("/api/health").json() == {"status": "ok"}
 
 
-def test_ping_queries_database(client, db):
-    n = db.execute("SELECT count(*) FROM aid_items").fetchone()[0]
-    assert client.get("/api/ping").json() == {"status": "ok", "aid_items": n}
-
-
 def test_stream_tokens_then_done_with_citations(client, db):
     resp = ask(client, [user(QUESTION)])
     assert resp.status_code == 200

@@ -1,0 +1,181 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="1113" viewBox="0 0 2000 1113" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC',sans-serif">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="75%">
+      <stop offset="0" stop-color="#131a2a"/>
+      <stop offset="1" stop-color="#070a12"/>
+    </radialGradient>
+    <linearGradient id="cloud" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6aa8ff"/>
+      <stop offset="1" stop-color="#2563eb"/>
+    </linearGradient>
+    <linearGradient id="widget" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4f8df7"/>
+      <stop offset="1" stop-color="#2f6fe6"/>
+    </linearGradient>
+    <linearGradient id="db" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2fae76"/>
+      <stop offset="0.5" stop-color="#4fdc9c"/>
+      <stop offset="1" stop-color="#2a9d6a"/>
+    </linearGradient>
+    <marker id="head" viewBox="0 0 12 12" refX="7" refY="6" markerWidth="4.2" markerHeight="4.2" orient="auto-start-reverse">
+      <path d="M0,0 L12,6 L0,12 Z" fill="#d7dbe2"/>
+    </marker>
+  </defs>
+
+  <rect width="2000" height="1113" fill="url(#bg)"/>
+
+  <!-- 背景網路線 -->
+  <g stroke="#5b6b8c" stroke-width="1.2" opacity="0.22" fill="#5b6b8c">
+    <path d="M20,275 L118,304 L155,452 M118,304 L306,86 L150,0 M306,86 L330,200 M578,234 L842,214 L1030,184 L1300,240 L1632,268 L1818,60 L1992,244 M842,214 L810,316 L690,560 M1030,184 L1210,330 L1368,520 L1482,545 L1632,268 M1880,440 L1632,268 M1880,440 L1874,620 L1846,766 L1844,900 L1824,1012 L1588,976 M0,1024 L222,912 L276,1026 M748,788 L914,660 L1120,560 M1368,520 L1368,706 M1458,976 L1330,1028 M1874,620 L1992,560" fill="none"/>
+    <circle cx="118" cy="304" r="4"/><circle cx="306" cy="86" r="4"/><circle cx="842" cy="214" r="4"/>
+    <circle cx="1030" cy="184" r="4"/><circle cx="1632" cy="268" r="4"/><circle cx="1818" cy="60" r="4"/>
+    <circle cx="1880" cy="440" r="4"/><circle cx="1874" cy="620" r="4"/><circle cx="1846" cy="766" r="4"/>
+    <circle cx="1844" cy="900" r="4"/><circle cx="1824" cy="1012" r="4"/><circle cx="222" cy="912" r="4"/>
+    <circle cx="276" cy="1026" r="4"/><circle cx="914" cy="660" r="4"/><circle cx="1368" cy="520" r="4"/>
+    <circle cx="1482" cy="545" r="4"/><circle cx="578" cy="234" r="4"/><circle cx="155" cy="452" r="4"/>
+    <circle cx="1588" cy="976" r="4"/><circle cx="748" cy="788" r="4"/><circle cx="1458" cy="976" r="4"/>
+  </g>
+
+  <!-- 標題 -->
+  <g fill="#ffffff" font-weight="900" font-size="56" text-anchor="middle">
+    <text x="1000" y="92">台南輔具補助問答助理</text>
+    <text x="1000" y="158">RAG × Agent 系統架構</text>
+  </g>
+
+  <!-- 箭頭 -->
+  <g stroke="#d7dbe2" stroke-width="7" fill="none">
+    <line x1="398" y1="383" x2="822" y2="383" marker-start="url(#head)" marker-end="url(#head)"/>
+    <line x1="1205" y1="383" x2="1607" y2="383" marker-start="url(#head)" marker-end="url(#head)"/>
+    <line x1="265" y1="600" x2="265" y2="676" marker-start="url(#head)" marker-end="url(#head)"/>
+    <line x1="1000" y1="572" x2="1000" y2="672" marker-start="url(#head)" marker-end="url(#head)"/>
+    <line x1="730" y1="795" x2="884" y2="795" marker-end="url(#head)"/>
+    <line x1="1192" y1="552" x2="1308" y2="686" marker-start="url(#head)" marker-end="url(#head)"/>
+  </g>
+
+  <!-- 箭頭說明 -->
+  <g fill="#ffffff" font-weight="700" font-size="28">
+    <g text-anchor="middle">
+      <text x="610" y="318">POST /api/chat</text>
+      <text x="610" y="354">問題與最近幾輪對話</text>
+      <text x="610" y="436">SSE 串流回答</text>
+      <text x="610" y="472">出處連結、相關提問</text>
+
+      <text x="1406" y="318">Anthropic API</text>
+      <text x="1406" y="354">決定呼叫哪些工具</text>
+      <text x="1406" y="436">工具查到的資料</text>
+      <text x="1406" y="472">整理成白話回答</text>
+
+      <text x="807" y="768">寫入資料</text>
+    </g>
+    <text x="1157" y="212">Pydantic AI Agent，5 個工具</text>
+    <text x="1157" y="248">限流與每月題數上限</text>
+
+    <text x="292" y="648">HTTPS</text>
+
+    <g text-anchor="end">
+      <text x="974" y="614">混合檢索</text>
+      <text x="974" y="650">查品項表</text>
+      <text x="1246" y="648">問題轉向量</text>
+    </g>
+  </g>
+  <g fill="#c9d3e6" font-weight="500" font-size="23" text-anchor="middle">
+    <text x="807" y="836">577 個段落</text>
+    <text x="807" y="866">343 個品項</text>
+  </g>
+
+  <!-- 懸浮球 -->
+  <rect x="170" y="293" width="190" height="190" rx="30" fill="url(#widget)"/>
+  <rect x="205" y="333" width="120" height="84" rx="22" fill="#ffffff"/>
+  <path d="M232,408 L232,446 L272,414 Z" fill="#ffffff"/>
+  <circle cx="238" cy="375" r="8" fill="#3b7cf0"/><circle cx="265" cy="375" r="8" fill="#3b7cf0"/><circle cx="292" cy="375" r="8" fill="#3b7cf0"/>
+
+  <!-- 後端 -->
+  <g fill="url(#cloud)">
+    <circle cx="1010" cy="332" r="96"/>
+    <circle cx="928" cy="382" r="70"/>
+    <circle cx="1102" cy="386" r="68"/>
+    <rect x="858" y="372" width="312" height="80" rx="40"/>
+  </g>
+  <path d="M1016,322 L950,374 L1016,420 L1086,374 Z" fill="none" stroke="#ffffff" stroke-width="9" stroke-linejoin="round"/>
+  <g fill="#ffffff">
+    <circle cx="1016" cy="322" r="17"/><circle cx="950" cy="374" r="17"/><circle cx="1086" cy="374" r="17"/><circle cx="1016" cy="420" r="17"/>
+  </g>
+
+  <!-- Claude -->
+  <rect x="1640" y="293" width="190" height="190" rx="30" fill="#1f1d1c" stroke="#3b3f4a" stroke-width="2"/>
+  <g stroke="#d97757" stroke-width="13" stroke-linecap="round">
+    <line x1="1735" y1="330" x2="1735" y2="446"/>
+    <line x1="1677" y1="388" x2="1793" y2="388"/>
+    <line x1="1694" y1="347" x2="1776" y2="429"/>
+    <line x1="1776" y1="347" x2="1694" y2="429"/>
+    <line x1="1712" y1="334" x2="1758" y2="442"/>
+    <line x1="1758" y1="334" x2="1712" y2="442"/>
+    <line x1="1681" y1="365" x2="1789" y2="411"/>
+    <line x1="1789" y1="365" x2="1681" y2="411"/>
+  </g>
+
+  <!-- 使用者瀏覽器 -->
+  <rect x="172" y="712" width="186" height="142" rx="14" fill="#151c2c" stroke="#8ab4f8" stroke-width="5"/>
+  <line x1="172" y1="748" x2="358" y2="748" stroke="#8ab4f8" stroke-width="5"/>
+  <g fill="#8ab4f8">
+    <circle cx="196" cy="730" r="6"/><circle cx="216" cy="730" r="6"/><circle cx="236" cy="730" r="6"/>
+    <rect x="196" y="800" width="88" height="32" rx="8"/>
+  </g>
+  <rect x="196" y="770" width="138" height="16" rx="8" fill="#5b7bb0"/>
+
+  <!-- 離線建置：文件 -->
+  <path d="M562,698 L668,698 L706,736 L706,872 L562,872 Z" fill="#f1f5f9"/>
+  <path d="M668,698 L668,736 L706,736 Z" fill="#b8c4d6"/>
+  <g stroke="#5b7bb0" stroke-width="10" stroke-linecap="round">
+    <line x1="588" y1="768" x2="680" y2="768"/>
+    <line x1="588" y1="797" x2="660" y2="797"/>
+    <line x1="588" y1="826" x2="680" y2="826"/>
+  </g>
+
+  <!-- 資料庫 -->
+  <rect x="912" y="735" width="176" height="122" fill="url(#db)"/>
+  <ellipse cx="1000" cy="857" rx="88" ry="30" fill="url(#db)"/>
+  <ellipse cx="1000" cy="735" rx="88" ry="30" fill="#8ff0c4"/>
+  <g fill="none" stroke="#1f7a52" stroke-width="2.5" opacity="0.7">
+    <path d="M912,776 A88,30 0 0 0 1088,776"/>
+    <path d="M912,817 A88,30 0 0 0 1088,817"/>
+  </g>
+
+  <!-- Cloudflare -->
+  <rect x="1273" y="700" width="190" height="190" rx="30" fill="#f8fafc"/>
+  <g fill="#f6821f">
+    <circle cx="1336" cy="812" r="30"/>
+    <circle cx="1374" cy="786" r="44"/>
+    <circle cx="1412" cy="814" r="28"/>
+    <rect x="1306" y="806" width="134" height="36" rx="18"/>
+  </g>
+
+  <!-- GitHub Actions -->
+  <rect x="1640" y="700" width="190" height="190" rx="30" fill="#24292f" stroke="#4a515c" stroke-width="2"/>
+  <circle cx="1735" cy="795" r="56" fill="none" stroke="#ffffff" stroke-width="9"/>
+  <path d="M1718,766 L1766,795 L1718,824 Z" fill="#ffffff"/>
+
+  <!-- 節點名稱 -->
+  <g fill="#ffffff" font-weight="900" font-size="40" text-anchor="middle">
+    <text x="265" y="528">懸浮球</text>
+    <text x="1010" y="508">Render 後端</text>
+    <text x="1735" y="528">Claude Sonnet 5.5</text>
+    <text x="265" y="955">使用者</text>
+    <text x="632" y="955">離線建置</text>
+    <text x="1000" y="955">Supabase</text>
+    <text x="1368" y="955">Cloudflare</text>
+    <text x="1735" y="955">GitHub Actions</text>
+  </g>
+  <g fill="#9fb0cc" font-weight="500" font-size="25" text-anchor="middle">
+    <text x="265" y="570">widget.js</text>
+    <text x="1010" y="544">FastAPI</text>
+    <text x="1735" y="570">理解問題、產生回答</text>
+    <text x="265" y="1000">東光網站</text>
+    <text x="632" y="1000">本機解析法規 PDF</text>
+    <text x="1000" y="1000">PostgreSQL + pgvector</text>
+    <text x="1368" y="1000">Workers AI，bge-m3</text>
+    <text x="1735" y="1000">自動測試</text>
+  </g>
+
+  <text x="1000" y="1076" fill="#b4c0d6" font-size="26" font-weight="500" text-anchor="middle">LLM 負責理解問題與整理回答；金額與資格由程式查表和計算</text>
+</svg>
