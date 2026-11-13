@@ -1,6 +1,7 @@
 # 原始資料來源清單
 # priority: core = 知識庫必用；reference = 補充或對照用；form = 表單，不入知識庫只提供連結
-# 下載日期一律 2026-10-31
+# used: 實際怎麼用（知識庫、資料表、間接整理，或未使用與原因），2026-11-13 對照入庫程式更新
+# 下載日期一律 2026-10-31；2026-11-12 起新增 AI 整理的文字檔，各自在 version 註明
 
 law_db_checked: "2026-10-31 查全國法規資料庫，最新修正仍為民國 111 年 10 月 20 日（資料庫更新至民國 115 年 10 月 22 日）"
 
@@ -12,6 +13,7 @@ sources:
     url: https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=D0050060
     version: 民國 111 年 10 月 20 日修正，112 年 1 月 1 日施行（共 22 條）
     priority: core
+    used: 知識庫：依條切塊（ingest/load_chunks.py）
     note: 由 raw/law_D0050060.html 擷取純文字
 
   - file: raw/身心障礙者輔具費用補助基準表.pdf
@@ -20,6 +22,7 @@ sources:
     url: https://law.moj.gov.tw/LawClass/LawGetFile.ashx?FileId=0000326887&lan=C
     version: 民國 111 年 10 月 20 日修正
     priority: reference
+    used: 未使用：台南版內容相同且多了三種福利身分金額，改用台南版
     note: 95 頁，文字型 PDF；項次 1 至 242。只列最高補助金額，未分收入別
 
   # ===== 台南市規定 =====
@@ -29,6 +32,7 @@ sources:
     url: https://sab.tainan.gov.tw/News_Content.aspx?n=21384&s=4378408
     version: 依 111 年 10 月 20 日衛授家字第 1110761152 號令，112 年 1 月 1 日版
     priority: core
+    used: aid_items 資料表（ingest/parse_table.py）；各項規定另切塊進知識庫
     note: 65 頁，文字型 PDF；內容同中央版，但多了低收入戶、中低收入戶、一般戶三欄金額，解析首選
 
   - file: raw/tainan/臺南市政府辦理身心障礙者輔具費用補助審核作業要點(1120811修正發布).pdf
@@ -37,6 +41,7 @@ sources:
     url: https://sab.tainan.gov.tw/News_Content.aspx?n=21384&s=4378408
     version: 112 年 8 月 11 日府社身字第 1120450455A 號令修正
     priority: core
+    used: 知識庫：依點切塊（ingest/load_chunks.py）
 
   - file: raw/tainan_社會局_輔具補助說明.txt
     title: 臺南市社會局 身心障礙者輔具費用補助（含居家無障礙設施）說明頁
@@ -44,6 +49,7 @@ sources:
     url: https://sab.tainan.gov.tw/News_Content.aspx?n=21384&s=4378408
     version: 擷取自 2026-10-31 網頁
     priority: core
+    used: 知識庫：依標題切塊（ingest/load_chunks.py）
     note: 含承辦分區、服務對象、應備文件、作業流程；原始網頁存於 raw/tainan_sab_輔具補助.html
 
   - file: raw/tnatrc_輔具資源中心.txt
@@ -52,6 +58,7 @@ sources:
     url: https://www.tnatrc.com.tw/service1.php
     version: 擷取自 2026-10-31 網頁
     priority: core
+    used: 知識庫：依標題切塊（ingest/load_chunks.py）
     note: 網站擋程式下載，用瀏覽器讀取後整理成文字；原文兩處錯字已校正（等極→等級、時師→實施）
 
   - file: raw/tainan/臺南市政府社會局辦理身心障礙者育兒輔具費用補助作業要點-1120912發布施行.pdf
@@ -60,6 +67,7 @@ sources:
     url: https://sab.tainan.gov.tw/News_Content.aspx?n=21384&s=4378408
     version: 112 年 9 月 12 日發布施行
     priority: core
+    used: 知識庫：依點切塊（ingest/load_chunks.py）
     note: 台南市自辦、基準表以外的加碼補助
 
   - file: raw/tainan/8臺南市政府辦理身心障礙者人工電子耳耗材補助作業要點-10512修訂.pdf
@@ -68,23 +76,27 @@ sources:
     url: https://sab.tainan.gov.tw/News_Content.aspx?n=21384&s=4378408
     version: 105 年 12 月修訂
     priority: core
+    used: 知識庫：依點切塊（ingest/load_chunks.py）
 
   # ===== 補充與對照 =====
   - file: raw/tainan/身障輔具新制與舊制對照表.pdf
     title: 身障輔具新制與舊制對照表
     url: https://sab.tainan.gov.tw/News_Content.aspx?n=21384&s=4378408
     priority: reference
+    used: 知識庫：依對應原則分組（ingest/extra_docs.py）
     note: 判斷舊制項目與新制項目是否算同一項（影響使用年限內不得重複補助）
 
   - file: raw/tainan/身障輔具新制與長照輔具現制對照表.pdf
     title: 身障輔具新制與長照輔具現制對照表
     url: https://sab.tainan.gov.tw/News_Content.aspx?n=21384&s=4378408
     priority: reference
+    used: 知識庫：依對應原則分組（ingest/extra_docs.py）
 
   - file: raw/tainan/身心障礙者輔具費用補助辦法1111020.pdf
     title: 身心障礙者輔具費用補助辦法（台南市社會局轉載）
     url: https://sab.tainan.gov.tw/News_Content.aspx?n=21384&s=4378408
     priority: reference
+    used: 未使用：與中央版相同
     note: 與中央版相同，僅留作對照
 
   - file: raw/tainan/身心障礙者輔具服務懶人包1110715.pdf
@@ -92,18 +104,21 @@ sources:
     url: https://sab.tainan.gov.tw/News_Content.aspx?n=21384&s=4378408
     version: 111 年 7 月 15 日
     priority: reference
+    used: 未使用：以圖片為主，要 OCR，內容大多與已入庫資料重複
     note: 以圖片為主，幾乎抽不到文字，要用需 OCR
 
   - file: raw/tainan/身心障礙者輔具服務懶人包簡版1110717.pdf
     title: 身心障礙者輔具服務懶人包（簡版）
     url: https://sab.tainan.gov.tw/News_Content.aspx?n=21384&s=4378408
     priority: reference
+    used: 未使用：以圖片為主，要 OCR，內容大多與已入庫資料重複
     note: 以圖片為主，需 OCR
 
   - file: raw/tainan/(令_函)臺南市辦理身心障礙者輔具費用補助審核作業要點修正規定.pdf
     title: 審核作業要點修正令函
     url: https://sab.tainan.gov.tw/News_Content.aspx?n=21384&s=4378408
     priority: reference
+    used: 未使用：掃描檔，內容同 1120811 版要點
     note: 掃描檔，內容同 1120811 版要點
 
   # ===== 表單（回答時提供下載連結）=====
@@ -112,22 +127,26 @@ sources:
     url: https://sab.tainan.gov.tw/News_Content.aspx?n=21384&s=4378408
     version: 111 年 10 月 25 日修正版
     priority: form
+    used: 未使用：空白表單
 
   - file: raw/tainan/臺南市輔具補助核銷相關資料(1111025修正版).pdf
     title: 臺南市輔具補助核銷相關資料
     url: https://sab.tainan.gov.tw/News_Content.aspx?n=21384&s=4378408
     version: 111 年 10 月 25 日修正版
     priority: form
+    used: 未使用：空白表單
 
   - file: raw/tainan/身心障礙者輔具補助-(限居家使用者)申請修正切結書.odt
     title: 限居家使用者申請切結書
     url: https://sab.tainan.gov.tw/News_Content.aspx?n=21384&s=4378408
     priority: form
+    used: 未使用：空白表單
 
   - file: raw/tainan/輔具保固書.odt
     title: 輔具保固書
     url: https://sab.tainan.gov.tw/News_Content.aspx?n=21384&s=4378408
     priority: form
+    used: 未使用：空白表單
 
   # ===== 第二批（2026-11-01 下載）=====
 
@@ -138,6 +157,7 @@ sources:
     url: https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=L0020020
     version: 民國 115 年 6 月 29 日修正
     priority: core
+    used: 知識庫：鑑定代碼一碼一段（ingest/extra_docs.py）
     note: 14 頁文字型 PDF；基準表用到的 43 個代碼（如 b710a、s730）都在這裡，用來把代碼翻成白話
 
   - file: raw/鑑定/新舊制障礙類別對照_新北市社會局.txt
@@ -145,6 +165,7 @@ sources:
     issuer: 新北市政府社會局
     url: https://www.sw.ntpc.gov.tw/userfiles/1102300/files/1_Classification_Contrast.odt
     priority: core
+    used: 知識庫：一段對照（ingest/extra_docs.py）
     note: 基準表裡【05】這類兩位數代碼是舊制類別，靠這份對照；原檔 .odt 同資料夾。非中央公告，屬地方轉載
 
   - file: raw/鑑定/身心障礙者鑑定作業辦法.txt
@@ -153,6 +174,7 @@ sources:
     url: https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=L0020020
     version: 民國 115 年 6 月 29 日修正
     priority: reference
+    used: 未使用：只用到附表二甲的代碼對照，本文與輔具補助無關
     note: 同資料夾另有附表一甲、一乙、二乙、三
 
   # --- 醫療輔具：和一般輔具合併計算「兩年 4 項」 ---
@@ -162,6 +184,7 @@ sources:
     url: https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=L0020178
     version: 民國 110 年 6 月 17 日修正
     priority: core
+    used: 知識庫：依條切塊（ingest/load_chunks.py）
 
   - file: raw/醫療輔具/附表_醫療復健費用及醫療輔具補助標準.PDF
     title: 醫療復健費用及醫療輔具補助標準（附表）
@@ -169,6 +192,7 @@ sources:
     url: https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=L0020178
     version: 民國 110 年 6 月 17 日修正
     priority: core
+    used: medical_items 資料表（ingest/parse_medical.py），由 lookup_medical_item 查詢，不進檢索
     note: 13 頁文字型 PDF
 
   - file: raw/醫療輔具/臺南市衛生局_醫療輔具費用補助申請表_112.02.pdf
@@ -177,6 +201,7 @@ sources:
     url: https://health.tainan.gov.tw/warehouse/D9F30DCD-E7B9-41FB-9D8B-C68B351F360A/F_1679041250743e.pdf
     version: 112.02 版
     priority: core
+    used: 間接：整理成 臺南市衛生局_醫療輔具申請與核銷說明.txt
     note: 列出台南可申請的醫療輔具品項與應備文件；同時是表單
 
   - file: raw/醫療輔具/臺南市衛生局_醫療輔具補助核銷請款書_112.1.pdf
@@ -185,6 +210,16 @@ sources:
     url: https://health.tainan.gov.tw/warehouse/D9F30DCD-E7B9-41FB-9D8B-C68B351F360A/F_1679041250943e.pdf
     version: 112.1 版
     priority: form
+    used: 間接：整理成 臺南市衛生局_醫療輔具申請與核銷說明.txt
+
+  - file: raw/醫療輔具/臺南市衛生局_醫療輔具申請與核銷說明.txt
+    title: 臺南市衛生局 醫療輔具補助說明（由申請表與核銷請款書整理）
+    issuer: 臺南市政府衛生局
+    url: https://health.tainan.gov.tw/warehouse/D9F30DCD-E7B9-41FB-9D8B-C68B351F360A/F_1679041250743e.pdf
+    version: 依 112.02 版申請表、112.1 版核銷請款書，2026-11-12 整理
+    priority: core
+    used: 知識庫：依【標題】切塊（ingest/extra_docs.py）
+    note: AI 從上面兩份表單摘錄品項、應備文件與規定，未加入表單以外的內容；檔頭有說明
 
   # --- 區公所：去哪裡申請 ---
   - file: raw/區公所/臺南市37區公所連絡資訊.json
@@ -193,6 +228,7 @@ sources:
     url: https://data.gov.tw/dataset/139705
     version: 資料集更新 2025-06-10
     priority: core
+    used: 知識庫：一區一段（ingest/extra_docs.py）
     note: 只有總機、地址、郵遞區號，沒有社會課分機；回答時引導撥總機轉社會課。社會局各區承辦人分區見 tainan_社會局_輔具補助說明.txt
 
   # --- 長照輔具：避免和身障輔具搞混 ---
@@ -202,6 +238,7 @@ sources:
     url: https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=L0070059
     version: 民國 114 年 6 月 19 日修正
     priority: core
+    used: 知識庫：依條切塊（ingest/load_chunks.py）
 
   - file: raw/長照/附表四_照顧組合表.PDF
     title: 長照照顧組合表（附表四，含輔具 E 碼與居家無障礙 F 碼）
@@ -209,7 +246,35 @@ sources:
     url: https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=L0070059
     version: 民國 114 年 6 月 19 日修正
     priority: core
+    used: ltc_items 資料表（ingest/parse_ltc.py），由 lookup_ltc_item 查詢；通則切一段進知識庫
     note: 53 頁文字型 PDF；E、F 碼共 76 項，含給付上限與最低使用年限。同資料夾另有附表一到六與四之一
+
+  - file: raw/長照/附表二_長照需要等級及長照服務給付項目之額度.PDF
+    title: 長照需要等級及長照服務給付項目之額度（附表二）
+    issuer: 衛生福利部
+    url: https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=L0070059
+    version: 民國 114 年 6 月 19 日修正
+    priority: core
+    used: 間接：輔具及居家無障礙的 3 年額度整理進 輔具額度與部分負擔_整理.txt
+    note: 第一組 40,000 元、第二組 60,000 元（115 年 7 月 1 日施行），兩組擇一
+
+  - file: raw/長照/附表五_部分負擔比率.PDF
+    title: 部分負擔比率（附表五）
+    issuer: 衛生福利部
+    url: https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=L0070059
+    version: 民國 114 年 6 月 19 日修正
+    priority: core
+    used: 間接：E、F 碼比率整理進 輔具額度與部分負擔_整理.txt；app/tools/ltc_items.py 的 COPAY_RATE 也照這份
+    note: E、F 碼第一類 0%、第二類 10%、第三類 30%，小數無條件捨去
+
+  - file: raw/長照/輔具額度與部分負擔_整理.txt
+    title: 長照輔具額度與部分負擔（由附表二、附表五與給付辦法第 14 條整理）
+    issuer: 衛生福利部
+    url: https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=L0070059
+    version: 2026-11-12 整理
+    priority: core
+    used: 知識庫：依【標題】切塊（ingest/extra_docs.py）
+    note: AI 整理成白話；1966 專線出自 tainan_社會局_輔具補助說明.txt；檔頭有說明
 
 not_collected:
   - 常見問答（FAQ）：台南市未找到官方 FAQ 頁
