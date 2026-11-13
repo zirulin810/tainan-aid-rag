@@ -1,0 +1,29 @@
+# Supabase 免費專案連續 7 天沒有活動會暫停，暫停後懸浮球就答不出來。
+# 每 3 天直接連資料庫查一筆，讓專案保持活動。不經過 Render，不會把後端叫醒。
+#
+# GitHub 的排程常延遲或略過，所以不用每 7 天，而是每 3 天：略過一兩次還來得及。
+# 需要在 repo 的 Settings → Secrets and variables → Actions 新增 SUPABASE_DATABASE_URL
+# （和本機 .env 的同名設定相同，要用 Supabase 的連線池網址，GitHub 的機器不支援 IPv6）。
+name: keep-supabase-active
+
+on:
+  schedule:
+    - cron: "0 3 */3 * *"   # 每 3 天，UTC 03:00（臺灣 11:00）
+  workflow_dispatch:         # Actions 頁面可以手動按 Run workflow
+
+jobs:
+  query:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 查一次資料庫
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::還沒設定 SUPABASE_DATABASE_URL，見檔案開頭說明"
+            exit 1
+          fi
+          # 只印出筆數，不印連線網址
+          n=$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tAc "select count(*) from aid_items")
+          echo "aid_items：$n 筆"

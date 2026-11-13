@@ -76,7 +76,7 @@ Agent 的五個工具：
 | 資料庫 | PostgreSQL、pgvector（Supabase） | 向量與結構化資料 |
 | 文件解析 | pdfplumber | 抽出 PDF 的文字與表格 |
 | 部署 | Render、Supabase、Cloudflare | 全部使用免費方案 |
-| 自動化 | GitHub Actions | push 時自動測試 |
+| 自動化 | GitHub Actions | push 時自動測試、定期查資料庫讓 Supabase 不暫停 |
 | 測試 | pytest、Vitest | 後端與前端單元測試 |
 
 ## 評估結果
@@ -160,7 +160,7 @@ docs/         設計文件與開發手冊
 * 向量：Cloudflare Workers AI
 * 前端：打包成單一 `widget.js`，網站加一行 `<script>` 就能嵌入
 * 休眠：Render 免費主機閒置 15 分鐘會睡著，下一題要多等約半分鐘到 1 分鐘。曾用 GitHub Actions 排程定時喚醒，但排程常被延遲或略過，已移除
-* Supabase 免費專案閒置 1 週會暫停：連續一週沒人提問時，要到 Supabase 後台按恢復
+* Supabase 免費專案閒置 1 週會暫停：GitHub Actions 每 3 天直接查一次資料庫避免暫停（要在 repo 的 Actions Secrets 設 `SUPABASE_DATABASE_URL`）
 * 步驟見 [docs/development.md](docs/development.md#部署)
 
 ## 資料來源與免責聲明
