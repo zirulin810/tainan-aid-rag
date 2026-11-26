@@ -19,6 +19,13 @@ const SUGGESTIONS = [
   "長照租輪椅要自付多少？",
 ];
 
+// 輸入框裡的淡色範例，每問完一題換下一個。跟歡迎訊息的範例不重複
+const PLACEHOLDERS = [
+  "例如：助聽器補助怎麼申請？",
+  "例如：輔具多久可以再申請一次？",
+  "例如：申請補助要準備哪些文件？",
+];
+
 const ICON_CHAT = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.2 3.4c-.5.4-1.3 0-1.3-.6V16A2.5 2.5 0 0 1 4 13.5z" fill="currentColor"/></svg>`;
 const ICON_CLOSE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
 const ICON_SEND = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l15-7-5 15-2.5-6.5z" fill="currentColor"/></svg>`;
@@ -100,7 +107,8 @@ header h2 { flex: 1; min-width: 0; margin: 0; font-size: 16px; font-weight: 700;
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .sources + .chips, .msg.bot > .chips { margin-top: 10px; }
-.chip { border: 1px solid var(--tac-accent); color: var(--tac-accent-text); background: var(--tac-bg); border-radius: 999px; padding: 5px 12px; font-size: 13.5px; }
+/* 圓角用固定值而不是 999px：單行時看起來一樣是膠囊，問題太長換成兩行時才不會變成橢圓 */
+.chip { border: 1px solid var(--tac-accent); color: var(--tac-accent-text); background: var(--tac-bg); border-radius: 16px; padding: 5px 12px; font-size: 13.5px; line-height: 1.45; text-align: left; }
 .chip:hover { background: var(--tac-user); }
 
 form { display: flex; gap: 8px; align-items: flex-end; padding: 10px 12px 6px; border-top: 1px solid var(--tac-line); background: var(--tac-bg); }
@@ -111,6 +119,8 @@ textarea {
 }
 /* 點進輸入框時只把框線換成品牌橘，不加外圈 */
 textarea:focus { outline: none; border-color: var(--tac-accent); }
+/* 範例提問用淡色，只是提示可以問什麼，不搶回答的視線 */
+textarea::placeholder { color: var(--tac-muted); opacity: .6; }
 .send { flex: none; width: 42px; height: 42px; border: 0; border-radius: 10px; background: var(--tac-accent); color: var(--tac-accent-ink); display: grid; place-items: center; }
 .send svg { width: 20px; height: 20px; }
 .send:disabled { opacity: .4; cursor: default; }
@@ -125,6 +135,7 @@ textarea:focus { outline: none; border-color: var(--tac-accent); }
 
 export class TainanAidChat extends HTMLElement {
   private messages: ChatMessage[] = [];
+  private asked = 0;
   private busy = false;
   private root: ShadowRoot;
   private els!: {
@@ -153,7 +164,7 @@ export class TainanAidChat extends HTMLElement {
         </header>
         <div class="log" aria-live="polite"></div>
         <form>
-          <textarea id="tac-input" rows="1" maxlength="${MAX_CHARS}" aria-label="輸入問題"></textarea>
+          <textarea id="tac-input" rows="1" maxlength="${MAX_CHARS}" aria-label="輸入問題" placeholder="${PLACEHOLDERS[0]}"></textarea>
           <button class="send" type="submit" aria-label="送出" disabled>${ICON_SEND}</button>
         </form>
         <div class="foot">回答僅供參考，以臺南市政府社會局核定為準。</div>
@@ -256,6 +267,7 @@ export class TainanAidChat extends HTMLElement {
     if (via === "suggestion") track("aid_chat_suggestion_click");
     track("aid_chat_question");
     this.els.input.value = "";
+    this.els.input.placeholder = PLACEHOLDERS[++this.asked % PLACEHOLDERS.length];
     this.addBubble("user").textContent = question;
     const bot = this.addBubble("bot");
     bot.innerHTML = `<span class="typing" aria-label="正在回答"><i></i><i></i><i></i></span>`;
