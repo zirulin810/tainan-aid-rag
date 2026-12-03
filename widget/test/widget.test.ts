@@ -7,6 +7,7 @@ beforeAll(() => {
 
 afterEach(() => {
   document.body.innerHTML = "";
+  sessionStorage.clear();
   vi.unstubAllGlobals();
 });
 
@@ -65,6 +66,55 @@ describe("懸浮球", () => {
     press(outside);
     expect(one(el, ".panel").hidden).toBe(true);
     expect(one(el, ".ball").getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("按叉叉會隱藏整個小幫手，同一個分頁換頁後也不再出現", () => {
+    const el = mount();
+    one(el, ".ball").click();
+    one(el, ".dismiss").click();
+    expect(el.style.display).toBe("none");
+    expect(one(el, ".panel").hidden).toBe(true);
+    document.body.innerHTML = "";
+    expect(mount().style.display).toBe("none");
+  });
+
+  it("放大鈕切換大視窗", () => {
+    const el = mount();
+    one(el, ".ball").click();
+    one(el, ".expand").click();
+    expect(one(el, ".panel").classList.contains("expanded")).toBe(true);
+    expect(one(el, ".expand").getAttribute("aria-label")).toBe("縮小對話框");
+    one(el, ".expand").click();
+    expect(one(el, ".panel").classList.contains("expanded")).toBe(false);
+  });
+
+  it("按住懸浮球拖曳可以移動，放開時不會開關對話框，位置會記住", () => {
+    const el = mount();
+    const ball = one(el, ".ball");
+    const at = (type: string, x: number, y: number) =>
+      ball.dispatchEvent(new PointerEvent(type, { bubbles: true, composed: true, button: 0, pointerId: 1, clientX: x, clientY: y }));
+    at("pointerdown", 900, 700);
+    at("pointermove", 700, 400);
+    at("pointerup", 700, 400);
+    ball.click();
+    expect(one(el, ".panel").hidden).toBe(true);
+    const dock = one(el, ".dock");
+    expect(dock.style.right).not.toBe("");
+    expect(JSON.parse(sessionStorage.getItem("tac-pos")!)).toEqual({
+      right: parseFloat(dock.style.right), bottom: parseFloat(dock.style.bottom),
+    });
+  });
+
+  it("小移動算點一下，照常打開對話框", () => {
+    const el = mount();
+    const ball = one(el, ".ball");
+    const at = (type: string, x: number, y: number) =>
+      ball.dispatchEvent(new PointerEvent(type, { bubbles: true, composed: true, button: 0, pointerId: 1, clientX: x, clientY: y }));
+    at("pointerdown", 900, 700);
+    at("pointermove", 902, 701);
+    at("pointerup", 902, 701);
+    ball.click();
+    expect(one(el, ".panel").hidden).toBe(false);
   });
 
   it("串流回答逐段顯示，結束後附出處", async () => {

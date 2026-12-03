@@ -13,7 +13,8 @@ export type AidChatEvent =
   | "aid_chat_starter_click"    // 點歡迎訊息的範例問題
   | "aid_chat_suggestion_click" // 點回答下方的相關提問
   | "aid_chat_source_click"     // 點出處連結
-  | "aid_chat_error";           // 回答失敗（網路、限流、服務錯誤）
+  | "aid_chat_error"            // 回答失敗（網路、限流、服務錯誤）
+  | "aid_chat_dismiss";         // 按懸浮球旁的叉叉隱藏小幫手
 
 type Gtag = (command: "event", name: string, params?: Record<string, string | number>) => void;
 
