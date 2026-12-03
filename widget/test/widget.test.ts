@@ -99,10 +99,55 @@ describe("懸浮球", () => {
     ball.click();
     expect(one(el, ".panel").hidden).toBe(true);
     const dock = one(el, ".dock");
-    expect(dock.style.right).not.toBe("");
-    expect(JSON.parse(sessionStorage.getItem("tac-pos")!)).toEqual({
-      right: parseFloat(dock.style.right), bottom: parseFloat(dock.style.bottom),
-    });
+    const saved = JSON.parse(sessionStorage.getItem("tac-pos")!);
+    expect(saved.side).toBe("right");
+    expect(saved.x).toBe(parseFloat(dock.style.right));
+    expect(saved.bottom).toBe(parseFloat(dock.style.bottom));
+  });
+
+  it("拖到畫面左半邊時靠左放，面板也從左邊滑出", () => {
+    const el = mount();
+    const ball = one(el, ".ball");
+    const at = (type: string, x: number, y: number) =>
+      ball.dispatchEvent(new PointerEvent(type, { bubbles: true, composed: true, button: 0, pointerId: 1, clientX: x, clientY: y }));
+    at("pointerdown", 900, 700);
+    at("pointermove", 100, 300);
+    at("pointerup", 100, 300);
+    expect(one(el, ".dock").style.left).not.toBe("auto");
+    expect(one(el, ".dock").classList.contains("at-left")).toBe(true);
+    expect(one(el, ".panel").classList.contains("at-left")).toBe(true);
+  });
+
+  it("電腦版沒擋到東西時是有字的按鈕，擋到頁面上的連結或按鈕就縮成圓球", () => {
+    const link = document.createElement("a");
+    document.body.append(link);
+    let under: Element = document.body;
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    document.elementsFromPoint = () => [under];
+    const el = mount();
+    expect(one(el, ".dock").classList.contains("wide")).toBe(true);
+    under = link;
+    el.updateShape();
+    expect(one(el, ".dock").classList.contains("wide")).toBe(false);
+    under = document.body;
+    el.updateShape();
+    expect(one(el, ".dock").classList.contains("wide")).toBe(true);
+    delete (document as unknown as { elementsFromPoint?: unknown }).elementsFromPoint;
+  });
+
+  it("手機一律是圓球", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    const el = mount();
+    expect(one(el, ".dock").classList.contains("wide")).toBe(false);
+  });
+
+  it("打開時從側邊滑出面板並蓋上半透明底，點底就關閉", () => {
+    const el = mount();
+    one(el, ".ball").click();
+    expect(one(el, ".scrim").hidden).toBe(false);
+    one(el, ".scrim").click();
+    expect(one(el, ".panel").hidden).toBe(true);
+    expect(one(el, ".scrim").hidden).toBe(true);
   });
 
   it("小移動算點一下，照常打開對話框", () => {
@@ -119,11 +164,11 @@ describe("懸浮球", () => {
 
   it("網站可以用 CSS 變數覆蓋外觀數值", () => {
     const style = document.createElement("style");
-    style.textContent = "tainan-aid-chat { --tac-panel-gap: 40px; }";
+    style.textContent = "tainan-aid-chat { --tac-edge: 40px; }";
     document.head.append(style);
     const el = mount();
-    expect(getComputedStyle(el).getPropertyValue("--tac-panel-gap").trim()).toBe("40px");
-    expect((el as unknown as { cssPx(n: string, f: number): number }).cssPx("--tac-panel-gap", 20)).toBe(40);
+    expect(getComputedStyle(el).getPropertyValue("--tac-edge").trim()).toBe("40px");
+    expect((el as unknown as { cssPx(n: string, f: number): number }).cssPx("--tac-edge", 20)).toBe(40);
     expect((el as unknown as { cssPx(n: string, f: number): number }).cssPx("--tac-nope", 20)).toBe(20);
     style.remove();
   });
