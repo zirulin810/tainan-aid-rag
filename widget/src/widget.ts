@@ -102,7 +102,7 @@ button:focus-visible, a:focus-visible {
 .scrim[hidden] { display: none; }
 .panel {
   position: fixed; top: 0; bottom: 0; right: 0; z-index: var(--tac-z);
-  width: min(var(--tac-drawer-width), 100vw);
+  width: min(var(--tac-drawer-width), 100%);
   background: var(--tac-bg); border-left: 1px solid var(--tac-line);
   box-shadow: var(--tac-panel-shadow);
   display: flex; flex-direction: column; overflow: hidden;
@@ -166,7 +166,7 @@ textarea::placeholder { color: var(--tac-muted); opacity: .6; }
 
 @media ${MOBILE_QUERY} {
   .dock { --size: var(--tac-ball-size-mobile); }
-  .panel { width: 100vw; border: 0; }
+  .panel { width: 100%; border: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .typing i { animation: none; opacity: .6; } .panel { animation: none; } }
 `;
