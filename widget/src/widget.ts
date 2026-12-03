@@ -13,10 +13,6 @@ import { escapeHtml, renderMarkdown, stripSourcesSection, visibleAnswer } from "
 const MAX_CHARS = 500;
 const MAX_HISTORY = 19; // 後端最多收 20 則（10 輪），加上這次的問題
 
-const PANEL_W = 380;     // 對話框寬度
-const PANEL_H = 600;     // 對話框最高高度
-const GAP = 20;          // 對話框和懸浮球之間的距離
-const EDGE = 12;         // 懸浮球、對話框離視窗邊緣至少留這麼多
 const DRAG_START = 6;    // 按住移動超過幾 px 才算拖曳，不然算點一下
 const MOBILE = 480;      // 這個寬度以下對話框改成全螢幕
 
@@ -66,6 +62,24 @@ const STYLE = /* css */ `
   --tac-line: #F0DCC6;         /* --color-border */
   --tac-user: #FEF0E4;         /* --color-primary-pale */
   --tac-font: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+
+  /* 外觀尺寸。以下全部是預設值：嵌入的網站可以在自己的 CSS 對 tainan-aid-chat 標籤
+     設定同名變數覆蓋（外層網站的設定優先於這裡），不用改這支程式。
+     標 (px) 的會被程式拿去計算位置，只能用 px */
+  --tac-font-size: 15px;            /* 對話框內文字大小 */
+  --tac-ball-size: 60px;            /* 懸浮球直徑 */
+  --tac-ball-right: 20px;           /* 懸浮球預設離視窗右邊 */
+  --tac-ball-bottom: 20px;          /* 懸浮球預設離視窗下邊 */
+  --tac-ball-shadow: 0 6px 20px rgba(0,0,0,.22);
+  --tac-panel-width: 380px;         /* (px) 對話框寬度 */
+  --tac-panel-height: 600px;        /* (px) 對話框最高高度，視窗不夠高時自動縮 */
+  --tac-panel-gap: 20px;            /* (px) 對話框和懸浮球之間的距離 */
+  --tac-edge: 12px;                 /* (px) 懸浮球、對話框離視窗邊緣至少留多少 */
+  --tac-panel-radius: 14px;         /* 對話框圓角 */
+  --tac-panel-shadow: 0 12px 40px rgba(0,0,0,.25);
+  --tac-expanded-width: 880px;      /* 放大後最寬多少 */
+  --tac-expanded-margin: 24px;      /* 放大後離視窗邊緣多少 */
+  --tac-z: 2147483000;              /* 疊放順序，網站有東西蓋住球時調大 */
   all: initial;
 }
 /* 字型與文字顏色設在內層：網站的樣式選不到 Shadow DOM 裡的元素，只會透過繼承影響外層標籤 */
@@ -77,18 +91,21 @@ button:focus-visible, a:focus-visible {
 }
 
 /* dock 是懸浮球加上旁邊的隱藏鈕，拖曳時整組一起移動 */
-.dock { position: fixed; right: 20px; bottom: 20px; z-index: 2147483000; width: 60px; height: 60px; }
+.dock {
+  position: fixed; right: var(--tac-ball-right); bottom: var(--tac-ball-bottom); z-index: var(--tac-z);
+  width: var(--tac-ball-size); height: var(--tac-ball-size);
+}
 .dock[hidden] { display: none; }
 .ball {
-  width: 60px; height: 60px; border-radius: 50%; border: 0;
+  width: 100%; height: 100%; border-radius: 50%; border: 0;
   background: var(--tac-accent); color: var(--tac-accent-ink);
-  box-shadow: 0 6px 20px rgba(0,0,0,.22);
+  box-shadow: var(--tac-ball-shadow);
   display: grid; place-items: center;
   touch-action: none; /* 手機上按住拖曳時不要捲動頁面 */
   cursor: grab;
 }
 .dock.dragging .ball { cursor: grabbing; filter: brightness(1.08); }
-.ball svg { width: 28px; height: 28px; pointer-events: none; }
+.ball svg { width: 47%; height: 47%; pointer-events: none; }
 .ball:hover { filter: brightness(1.08); }
 /* 左上角的小叉叉：不需要小幫手的人可以把它隱藏 */
 .dismiss {
@@ -107,18 +124,21 @@ button:focus-visible, a:focus-visible {
 
 /* 預設位置對應懸浮球在右下角；實際位置由 place() 依懸浮球位置計算 */
 .panel {
-  position: fixed; right: 20px; bottom: 100px; z-index: 2147483000;
-  width: 380px; height: min(600px, calc(100vh - 120px));
-  background: var(--tac-bg); border: 1px solid var(--tac-line); border-radius: 14px;
-  box-shadow: 0 12px 40px rgba(0,0,0,.25);
+  --tac-panel-bottom: calc(var(--tac-ball-bottom) + var(--tac-ball-size) + var(--tac-panel-gap));
+  position: fixed; right: var(--tac-ball-right); bottom: var(--tac-panel-bottom); z-index: var(--tac-z);
+  width: min(var(--tac-panel-width), calc(100vw - 2 * var(--tac-edge)));
+  height: min(var(--tac-panel-height), calc(100vh - var(--tac-panel-bottom) - var(--tac-edge)));
+  background: var(--tac-bg); border: 1px solid var(--tac-line); border-radius: var(--tac-panel-radius);
+  box-shadow: var(--tac-panel-shadow);
   display: flex; flex-direction: column; overflow: hidden;
-  font-size: 15px; line-height: 1.65;
+  font-size: var(--tac-font-size); line-height: 1.65;
 }
 .panel[hidden] { display: none; }
 /* 放大：置中的大視窗 */
 .panel.expanded {
-  top: 24px; left: 50%; right: auto; bottom: auto; transform: translateX(-50%);
-  width: min(880px, calc(100vw - 48px)); height: calc(100vh - 48px);
+  top: var(--tac-expanded-margin); left: 50%; right: auto; bottom: auto; transform: translateX(-50%);
+  width: min(var(--tac-expanded-width), calc(100vw - 2 * var(--tac-expanded-margin)));
+  height: calc(100vh - 2 * var(--tac-expanded-margin));
 }
 
 header {
@@ -176,7 +196,6 @@ textarea::placeholder { color: var(--tac-muted); opacity: .6; }
 
 @media (max-width: 480px) {
   .panel, .panel.expanded { inset: 0; width: auto; height: 100%; border-radius: 0; border: 0; transform: none; }
-  .dock { right: 16px; bottom: 16px; }
   .expand { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .typing i { animation: none; opacity: .6; } }
@@ -322,6 +341,10 @@ export class TainanAidChat extends HTMLElement {
       s.left = s.top = s.right = s.bottom = s.width = s.height = "";
       return;
     }
+    const PANEL_W = this.cssPx("--tac-panel-width", 380);
+    const PANEL_H = this.cssPx("--tac-panel-height", 600);
+    const GAP = this.cssPx("--tac-panel-gap", 20);
+    const EDGE = this.cssPx("--tac-edge", 12);
     const r = dock.getBoundingClientRect();
     const width = Math.min(PANEL_W, vw - EDGE * 2);
     let left = r.left + r.width / 2 >= vw / 2 ? r.right - width : r.left;
@@ -341,6 +364,12 @@ export class TainanAidChat extends HTMLElement {
     s.height = `${height}px`;
   }
 
+  /** 讀外觀變數（網站可覆蓋）的 px 數值，沒設或寫錯時用預設值 */
+  private cssPx(name: string, fallback: number): number {
+    const value = parseFloat(getComputedStyle(this).getPropertyValue(name));
+    return Number.isFinite(value) ? value : fallback;
+  }
+
   private restorePosition(): void {
     const saved = load(KEY_POS);
     if (!saved) return;
@@ -353,6 +382,7 @@ export class TainanAidChat extends HTMLElement {
   /** 移動懸浮球，並限制在視窗範圍內 */
   private moveDock(right: number, bottom: number): void {
     const size = this.els.dock.offsetWidth || 60;
+    const EDGE = this.cssPx("--tac-edge", 12);
     const clamp = (v: number, max: number) => Math.max(EDGE, Math.min(v, max - size - EDGE));
     this.pos = { right: clamp(right, window.innerWidth), bottom: clamp(bottom, window.innerHeight) };
     this.els.dock.style.right = `${this.pos.right}px`;

@@ -117,6 +117,17 @@ describe("懸浮球", () => {
     expect(one(el, ".panel").hidden).toBe(false);
   });
 
+  it("網站可以用 CSS 變數覆蓋外觀數值", () => {
+    const style = document.createElement("style");
+    style.textContent = "tainan-aid-chat { --tac-panel-gap: 40px; }";
+    document.head.append(style);
+    const el = mount();
+    expect(getComputedStyle(el).getPropertyValue("--tac-panel-gap").trim()).toBe("40px");
+    expect((el as unknown as { cssPx(n: string, f: number): number }).cssPx("--tac-panel-gap", 20)).toBe(40);
+    expect((el as unknown as { cssPx(n: string, f: number): number }).cssPx("--tac-nope", 20)).toBe(20);
+    style.remove();
+  });
+
   it("串流回答逐段顯示，結束後附出處", async () => {
     const fetchMock = vi.fn().mockResolvedValue(sseResponse([
       ["token", { text: "**最高 25,000 元**" }],
