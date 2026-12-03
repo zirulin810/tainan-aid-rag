@@ -13,28 +13,12 @@ import { escapeHtml, renderMarkdown, stripSourcesSection, visibleAnswer } from "
 const MAX_CHARS = 500;
 const MAX_HISTORY = 19; // 後端最多收 20 則（10 輪），加上這次的問題
 
-const DRAG_START = 6;    // 按住移動超過幾 px 才算拖曳，不然算點一下
 const MOBILE_QUERY = "(max-width: 640px)"; // 手機：一律用小圓球，不顯示文字按鈕
 const CHECK_DELAY = 120; // 捲動時多久檢查一次文字按鈕有沒有擋到東西（ms）
 const SAMPLE_STEP = 8;   // 檢查時在按鈕範圍內每隔幾 px 取一個點
 
 // 頁面上算「東西」的元素：壓到它們就縮成圓球。另外文字也算（見 contentAt）
 const CONTENT_SELECTOR = "a,button,input,select,textarea,label,img,svg,video,canvas,iframe,picture,[role=button]";
-
-// 只存在這個分頁（sessionStorage）：換頁時懸浮球留在同一個位置、按過隱藏就不再出現；
-// 關掉分頁下次再來就恢復預設，避免使用者隱藏後再也找不回來
-const KEY_POS = "tac-pos";
-const KEY_HIDDEN = "tac-hidden";
-
-type DockPos = { side: "left" | "right"; x: number; bottom: number };
-
-function load(key: string): string | null {
-  try { return sessionStorage.getItem(key); } catch { return null; }
-}
-
-function save(key: string, value: string): void {
-  try { sessionStorage.setItem(key, value); } catch { /* 無痕模式等情況存不了，照常運作 */ }
-}
 
 const SUGGESTIONS = [
   "電動輪椅最多補助多少？",
@@ -51,8 +35,6 @@ const PLACEHOLDERS = [
 
 const ICON_CHAT = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.2 3.4c-.5.4-1.3 0-1.3-.6V16A2.5 2.5 0 0 1 4 13.5z" fill="currentColor"/></svg>`;
 const ICON_CLOSE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
-const ICON_EXPAND = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const ICON_SHRINK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4l-6 6M14 5v5h5M4 20l6-6M10 19v-5H5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const ICON_SEND = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l15-7-5 15-2.5-6.5z" fill="currentColor"/></svg>`;
 
 const STYLE = /* css */ `
@@ -71,9 +53,8 @@ const STYLE = /* css */ `
   --tac-font: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
 
   /* 外觀參數。以下全部是預設值：嵌入的網站可以在自己的 CSS 對 tainan-aid-chat 標籤
-     設定同名變數覆蓋（外層網站的設定優先於這裡），不用改這支程式。
-     標 (px) 的會被程式拿去計算位置，只能用 px */
-  --tac-label: "補助問題問小幫手";    /* 電腦版文字按鈕上的字（要加引號） */
+     設定同名變數覆蓋（外層網站的設定優先於這裡），不用改這支程式。 */
+  --tac-label: "問問AI";    /* 電腦版文字按鈕上的字（要加引號） */
   --tac-font-size: 15px;            /* 對話框內文字大小 */
   --tac-pill-height: 50px;          /* 電腦版文字按鈕高度 */
   --tac-ball-size: 56px;            /* 電腦版縮成圓球時的直徑 */
@@ -81,9 +62,7 @@ const STYLE = /* css */ `
   --tac-ball-right: 20px;           /* 按鈕預設離視窗右邊 */
   --tac-ball-bottom: 20px;          /* 按鈕預設離視窗下邊 */
   --tac-ball-shadow: 0 6px 20px rgba(0,0,0,.22);
-  --tac-edge: 12px;                 /* (px) 拖曳時按鈕離視窗邊緣至少留多少 */
   --tac-drawer-width: 420px;        /* 側邊面板寬度（手機上自動佔滿） */
-  --tac-drawer-expanded-width: 760px; /* 按放大鈕後的面板寬度 */
   --tac-panel-shadow: 0 0 40px rgba(0,0,0,.22);
   --tac-scrim: rgba(51,32,15,.28);  /* 面板打開時後面網頁蓋上的半透明顏色 */
   --tac-z: 2147483000;              /* 疊放順序，網站有東西蓋住按鈕時調大 */
@@ -97,7 +76,7 @@ button:focus-visible, a:focus-visible {
   outline: 3px solid var(--tac-accent-text); outline-offset: 2px;
 }
 
-/* dock 是開啟按鈕加上旁邊的隱藏鈕，拖曳時整組一起移動。
+/* dock 固定在右下角。
    平常是圓球；加上 .wide 變成有字的膠囊按鈕（電腦版、而且沒擋到頁面上的東西時） */
 .dock {
   --size: var(--tac-ball-size);
@@ -109,7 +88,6 @@ button:focus-visible, a:focus-visible {
   background: var(--tac-accent); color: var(--tac-accent-ink);
   box-shadow: var(--tac-ball-shadow);
   display: flex; align-items: center; justify-content: center; gap: 8px;
-  touch-action: none; /* 手機上按住拖曳時不要捲動頁面 */
   white-space: nowrap;
 }
 .ball svg { width: calc(var(--size) * .46); height: calc(var(--size) * .46); flex: none; pointer-events: none; }
@@ -119,24 +97,7 @@ button:focus-visible, a:focus-visible {
 .dock.wide .ball svg { width: 22px; height: 22px; }
 .dock.wide .label { display: block; }
 .ball:hover { filter: brightness(1.08); }
-.dock.dragging .ball { cursor: grabbing; filter: brightness(1.08); }
-/* 角落的小叉叉：不需要小幫手的人可以把它隱藏 */
-.dismiss {
-  position: absolute; top: -7px; left: -7px; width: 22px; height: 22px; padding: 0;
-  border-radius: 50%; border: 1px solid var(--tac-line); background: var(--tac-bg); color: var(--tac-muted);
-  box-shadow: 0 2px 6px rgba(0,0,0,.18); display: grid; place-items: center;
-}
-.dock.at-left .dismiss { left: auto; right: -7px; }
-.dismiss svg { width: 13px; height: 13px; }
-.dismiss:hover { color: var(--tac-ink); }
-/* 有滑鼠的裝置平常先藏起來，移到按鈕上才出現；手機沒有 hover，一直顯示 */
-@media (hover: hover) {
-  .dismiss { opacity: 0; transition: opacity .15s; }
-  .dock:hover .dismiss, .dismiss:focus-visible { opacity: 1; }
-}
-.dock.dragging .dismiss { opacity: 0; }
-
-/* 側邊面板：從按鈕所在的那一側滑出，和視窗一樣高 */
+/* 側邊面板：從右邊滑出，和視窗一樣高；寬度可由網站 CSS 覆蓋 */
 .scrim { position: fixed; inset: 0; z-index: var(--tac-z); background: var(--tac-scrim); }
 .scrim[hidden] { display: none; }
 .panel {
@@ -148,21 +109,17 @@ button:focus-visible, a:focus-visible {
   font-size: var(--tac-font-size); line-height: 1.65;
   animation: tac-in-right .22s ease-out;
 }
-.panel.at-left { right: auto; left: 0; border-left: 0; border-right: 1px solid var(--tac-line); animation-name: tac-in-left; }
-.panel.expanded { width: min(var(--tac-drawer-expanded-width), 100vw); }
 .panel[hidden] { display: none; }
 @keyframes tac-in-right { from { transform: translateX(40px); opacity: .3; } }
-@keyframes tac-in-left { from { transform: translateX(-40px); opacity: .3; } }
 
 header {
   display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 16px;
   background: var(--tac-accent); color: var(--tac-accent-ink);
 }
 header h2 { flex: 1; min-width: 0; margin: 0; font-size: 16px; font-weight: 700; line-height: 1.3; }
-.close, .expand { border: 0; background: transparent; color: inherit; width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; }
+.close { border: 0; background: transparent; color: inherit; width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; }
 .close svg { width: 20px; height: 20px; }
-.expand svg { width: 18px; height: 18px; }
-.close:hover, .expand:hover { background: rgba(255,255,255,.15); }
+.close:hover { background: rgba(255,255,255,.15); }
 
 .log { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; background: var(--tac-surface); }
 .msg { max-width: 92%; padding: 10px 12px; border-radius: 12px; overflow-wrap: anywhere; }
@@ -209,8 +166,7 @@ textarea::placeholder { color: var(--tac-muted); opacity: .6; }
 
 @media ${MOBILE_QUERY} {
   .dock { --size: var(--tac-ball-size-mobile); }
-  .expand { display: none; }
-  .panel { border: 0; }
+  .panel { width: 100vw; border: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .typing i { animation: none; opacity: .6; } .panel { animation: none; } }
 `;
@@ -219,16 +175,11 @@ export class TainanAidChat extends HTMLElement {
   private messages: ChatMessage[] = [];
   private asked = 0;
   private busy = false;
-  private expanded = false;
-  /** 按鈕的位置；null 代表沒拖過，用 CSS 的預設位置（右下角） */
-  private pos: DockPos | null = null;
-  private drag: { id: number; x: number; y: number; moved: boolean } | null = null;
-  private justDragged = false;
   private checkTimer = 0;
   private root: ShadowRoot;
   private els!: {
     dock: HTMLElement; ball: HTMLButtonElement; panel: HTMLElement; scrim: HTMLElement; log: HTMLElement;
-    form: HTMLFormElement; input: HTMLTextAreaElement; send: HTMLButtonElement; expand: HTMLButtonElement;
+    form: HTMLFormElement; input: HTMLTextAreaElement; send: HTMLButtonElement;
   };
 
   constructor() {
@@ -245,14 +196,12 @@ export class TainanAidChat extends HTMLElement {
     this.root.innerHTML = `
       <style>${STYLE}</style>
       <div class="dock">
-        <button class="ball" type="button" aria-label="開啟輔具補助問答" aria-expanded="false" title="點一下開啟，按住可以拖曳移動">${ICON_CHAT}<span class="label"></span></button>
-        <button class="dismiss" type="button" aria-label="隱藏輔具補助小幫手" title="隱藏小幫手">${ICON_CLOSE}</button>
+        <button class="ball" type="button" aria-label="問問AI" aria-expanded="false" title="問問AI">${ICON_CHAT}<span class="label"></span></button>
       </div>
       <div class="scrim" hidden></div>
       <section class="panel" role="dialog" aria-label="輔具補助問答" hidden>
         <header>
           <h2>臺南輔具補助小幫手</h2>
-          <button class="expand" type="button" aria-label="放大對話框" title="放大">${ICON_EXPAND}</button>
           <button class="close" type="button" aria-label="關閉">${ICON_CLOSE}</button>
         </header>
         <div class="log" aria-live="polite"></div>
@@ -265,25 +214,12 @@ export class TainanAidChat extends HTMLElement {
     const $ = <T extends Element>(s: string) => this.root.querySelector(s) as T;
     this.els = {
       dock: $(".dock"), ball: $(".ball"), panel: $(".panel"), scrim: $(".scrim"), log: $(".log"),
-      form: $("form"), input: $("textarea"), send: $(".send"), expand: $(".expand"),
+      form: $("form"), input: $("textarea"), send: $(".send"),
     };
-    if (load(KEY_HIDDEN) === "1") this.style.display = "none";
-    this.restorePosition();
-    this.els.ball.addEventListener("click", () => {
-      if (this.justDragged) return; // 拖曳放開時瀏覽器也會送 click，不要當成開關
-      this.toggle();
-    });
-    this.els.ball.addEventListener("pointerdown", (e) => this.onDragStart(e));
-    // 移動與放開聽整個視窗：拖得快時指標會先離開按鈕，按鈕自己收不到
-    window.addEventListener("pointermove", (e) => this.onDragMove(e));
-    window.addEventListener("pointerup", (e) => this.onDragEnd(e));
-    window.addEventListener("pointercancel", (e) => this.onDragEnd(e));
-    $(".dismiss").addEventListener("click", () => this.dismiss());
-    this.els.expand.addEventListener("click", () => this.setExpanded(!this.expanded));
+    this.els.ball.addEventListener("click", () => this.toggle());
     $(".close").addEventListener("click", () => this.toggle(false));
     this.els.scrim.addEventListener("click", () => this.toggle(false, false));
     window.addEventListener("resize", () => {
-      if (this.pos) this.setPos(this.pos);
       this.scheduleShapeCheck();
     });
     // 捲動（含頁面裡的捲動區塊）、圖片載入完、版面變動時，重新檢查文字按鈕有沒有擋到東西
@@ -327,29 +263,12 @@ export class TainanAidChat extends HTMLElement {
     this.els.scrim.hidden = !open;
     this.els.dock.classList.toggle("open", open);
     this.els.ball.setAttribute("aria-expanded", String(open));
-    this.els.ball.setAttribute("aria-label", open ? "關閉輔具補助問答" : "開啟輔具補助問答");
+    this.els.ball.setAttribute("aria-label", open ? "關閉輔具補助問答" : "問問AI");
     if (open) this.els.input.focus();
     else {
       this.updateShape();
       if (refocus) this.els.ball.focus();
     }
-  }
-
-  /** 隱藏整個小幫手（這個分頁之後換頁也不再出現） */
-  dismiss(): void {
-    track("aid_chat_dismiss");
-    this.toggle(false, false);
-    this.style.display = "none";
-    save(KEY_HIDDEN, "1");
-  }
-
-  setExpanded(expanded: boolean): void {
-    this.expanded = expanded;
-    this.els.panel.classList.toggle("expanded", expanded);
-    this.els.expand.innerHTML = expanded ? ICON_SHRINK : ICON_EXPAND;
-    this.els.expand.setAttribute("aria-label", expanded ? "縮小對話框" : "放大對話框");
-    this.els.expand.title = expanded ? "縮小" : "放大";
-    this.scrollToEnd();
   }
 
   private isMobile(): boolean {
@@ -374,16 +293,14 @@ export class TainanAidChat extends HTMLElement {
    */
   updateShape(): void {
     const { dock, panel } = this.els;
-    if (!panel.hidden || this.drag?.moved) return;
+    if (!panel.hidden) return;
     if (this.isMobile()) {
       dock.classList.remove("wide");
       return;
     }
-    const wasWide = dock.classList.contains("wide");
     dock.classList.add("wide");
     const r = this.els.ball.getBoundingClientRect(); // 量膠囊的範圍（還沒畫到畫面上，看不到閃動）
     dock.classList.toggle("wide", !this.covers(r));
-    if (wasWide !== dock.classList.contains("wide")) this.clampToViewport();
   }
 
   /** 這個範圍（外擴一點點）底下有沒有頁面上的東西 */
@@ -413,82 +330,6 @@ export class TainanAidChat extends HTMLElement {
       }
     }
     return false;
-  }
-
-  /** 讀外觀變數（網站可覆蓋）的 px 數值，沒設或寫錯時用預設值 */
-  private cssPx(name: string, fallback: number): number {
-    const value = parseFloat(getComputedStyle(this).getPropertyValue(name));
-    return Number.isFinite(value) ? value : fallback;
-  }
-
-  private restorePosition(): void {
-    const saved = load(KEY_POS);
-    if (!saved) return;
-    try {
-      const p = JSON.parse(saved);
-      if ((p.side === "left" || p.side === "right") && typeof p.x === "number" && typeof p.bottom === "number") {
-        this.setPos(p);
-      }
-    } catch { /* 存的值壞掉就用預設位置 */ }
-  }
-
-  /** 把按鈕放到指定位置：靠哪一側就從那一側算距離，膠囊按鈕會往畫面內側長 */
-  private setPos(p: DockPos): void {
-    const { dock, panel } = this.els;
-    const EDGE = this.cssPx("--tac-edge", 12);
-    const w = dock.offsetWidth || 56;
-    const h = dock.offsetHeight || 56;
-    const clamp = (v: number, size: number, max: number) => Math.max(EDGE, Math.min(v, max - size - EDGE));
-    this.pos = { side: p.side, x: clamp(p.x, w, window.innerWidth), bottom: clamp(p.bottom, h, window.innerHeight) };
-    const s = dock.style;
-    s.left = p.side === "left" ? `${this.pos.x}px` : "auto";
-    s.right = p.side === "right" ? `${this.pos.x}px` : "auto";
-    s.bottom = `${this.pos.bottom}px`;
-    dock.classList.toggle("at-left", p.side === "left");
-    panel.classList.toggle("at-left", p.side === "left");
-  }
-
-  /** 膠囊和圓球大小不同，換形狀後確認沒有超出視窗 */
-  private clampToViewport(): void {
-    if (this.pos) this.setPos(this.pos);
-  }
-
-  private onDragStart(e: PointerEvent): void {
-    if (e.button !== 0) return;
-    this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
-  }
-
-  private onDragMove(e: PointerEvent): void {
-    const d = this.drag;
-    if (!d || d.id !== e.pointerId) return;
-    if (!d.moved) {
-      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < DRAG_START) return;
-      d.moved = true;
-      // 拖曳時一律縮成圓球，圓心跟著指標走
-      this.els.dock.classList.remove("wide");
-      this.els.dock.classList.add("dragging");
-    }
-    const size = this.els.dock.offsetWidth || 56;
-    const left = e.clientX - size / 2;
-    const top = e.clientY - size / 2;
-    const side = e.clientX < window.innerWidth / 2 ? "left" : "right";
-    this.setPos({
-      side,
-      x: side === "left" ? left : window.innerWidth - left - size,
-      bottom: window.innerHeight - top - size,
-    });
-  }
-
-  private onDragEnd(e: PointerEvent): void {
-    const d = this.drag;
-    if (!d || d.id !== e.pointerId) return;
-    this.drag = null;
-    if (!d.moved) return;
-    this.els.dock.classList.remove("dragging");
-    if (this.pos) save(KEY_POS, JSON.stringify(this.pos));
-    this.updateShape();
-    this.justDragged = true;
-    setTimeout(() => { this.justDragged = false; }, 0);
   }
 
   private onInput(): void {

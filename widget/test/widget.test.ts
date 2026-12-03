@@ -68,54 +68,20 @@ describe("懸浮球", () => {
     expect(one(el, ".ball").getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("按叉叉會隱藏整個小幫手，同一個分頁換頁後也不再出現", () => {
+  it("舊版隱藏與位置紀錄不影響顯示，關閉面板後仍能重新開啟", () => {
+    sessionStorage.setItem("tac-hidden", "1");
+    sessionStorage.setItem("tac-pos", JSON.stringify({ side: "left", x: 100, bottom: 300 }));
     const el = mount();
+    expect(el.style.display).not.toBe("none");
+    expect(one(el, ".dock").style.cssText).toBe("");
+    expect(one(el, ".dismiss")).toBeNull();
+    expect(one(el, ".expand")).toBeNull();
+    expect(one(el, ".ball").getAttribute("aria-label")).toBe("問問AI");
     one(el, ".ball").click();
-    one(el, ".dismiss").click();
-    expect(el.style.display).toBe("none");
+    one(el, ".close").click();
     expect(one(el, ".panel").hidden).toBe(true);
-    document.body.innerHTML = "";
-    expect(mount().style.display).toBe("none");
-  });
-
-  it("放大鈕切換大視窗", () => {
-    const el = mount();
     one(el, ".ball").click();
-    one(el, ".expand").click();
-    expect(one(el, ".panel").classList.contains("expanded")).toBe(true);
-    expect(one(el, ".expand").getAttribute("aria-label")).toBe("縮小對話框");
-    one(el, ".expand").click();
-    expect(one(el, ".panel").classList.contains("expanded")).toBe(false);
-  });
-
-  it("按住懸浮球拖曳可以移動，放開時不會開關對話框，位置會記住", () => {
-    const el = mount();
-    const ball = one(el, ".ball");
-    const at = (type: string, x: number, y: number) =>
-      ball.dispatchEvent(new PointerEvent(type, { bubbles: true, composed: true, button: 0, pointerId: 1, clientX: x, clientY: y }));
-    at("pointerdown", 900, 700);
-    at("pointermove", 700, 400);
-    at("pointerup", 700, 400);
-    ball.click();
-    expect(one(el, ".panel").hidden).toBe(true);
-    const dock = one(el, ".dock");
-    const saved = JSON.parse(sessionStorage.getItem("tac-pos")!);
-    expect(saved.side).toBe("right");
-    expect(saved.x).toBe(parseFloat(dock.style.right));
-    expect(saved.bottom).toBe(parseFloat(dock.style.bottom));
-  });
-
-  it("拖到畫面左半邊時靠左放，面板也從左邊滑出", () => {
-    const el = mount();
-    const ball = one(el, ".ball");
-    const at = (type: string, x: number, y: number) =>
-      ball.dispatchEvent(new PointerEvent(type, { bubbles: true, composed: true, button: 0, pointerId: 1, clientX: x, clientY: y }));
-    at("pointerdown", 900, 700);
-    at("pointermove", 100, 300);
-    at("pointerup", 100, 300);
-    expect(one(el, ".dock").style.left).not.toBe("auto");
-    expect(one(el, ".dock").classList.contains("at-left")).toBe(true);
-    expect(one(el, ".panel").classList.contains("at-left")).toBe(true);
+    expect(one(el, ".panel").hidden).toBe(false);
   });
 
   it("電腦版沒擋到東西時是有字的按鈕，擋到頁面上的連結或按鈕就縮成圓球", () => {
@@ -150,27 +116,14 @@ describe("懸浮球", () => {
     expect(one(el, ".scrim").hidden).toBe(true);
   });
 
-  it("小移動算點一下，照常打開對話框", () => {
+  it("拖動不會改變按鈕位置或儲存位置", () => {
     const el = mount();
     const ball = one(el, ".ball");
-    const at = (type: string, x: number, y: number) =>
+    for (const [type, x, y] of [["pointerdown", 900, 700], ["pointermove", 100, 300], ["pointerup", 100, 300]] as const) {
       ball.dispatchEvent(new PointerEvent(type, { bubbles: true, composed: true, button: 0, pointerId: 1, clientX: x, clientY: y }));
-    at("pointerdown", 900, 700);
-    at("pointermove", 902, 701);
-    at("pointerup", 902, 701);
-    ball.click();
-    expect(one(el, ".panel").hidden).toBe(false);
-  });
-
-  it("網站可以用 CSS 變數覆蓋外觀數值", () => {
-    const style = document.createElement("style");
-    style.textContent = "tainan-aid-chat { --tac-edge: 40px; }";
-    document.head.append(style);
-    const el = mount();
-    expect(getComputedStyle(el).getPropertyValue("--tac-edge").trim()).toBe("40px");
-    expect((el as unknown as { cssPx(n: string, f: number): number }).cssPx("--tac-edge", 20)).toBe(40);
-    expect((el as unknown as { cssPx(n: string, f: number): number }).cssPx("--tac-nope", 20)).toBe(20);
-    style.remove();
+    }
+    expect(one(el, ".dock").style.cssText).toBe("");
+    expect(sessionStorage.getItem("tac-pos")).toBeNull();
   });
 
   it("串流回答逐段顯示，結束後附出處", async () => {
