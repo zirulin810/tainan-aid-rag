@@ -49,7 +49,8 @@ const STYLE = /* css */ `
   --tac-ink: #33200F;          /* --color-text-primary */
   --tac-muted: #8A6A50;        /* --color-text-secondary */
   --tac-line: #F0DCC6;         /* --color-border */
-  --tac-user: #FEF0E4;         /* --color-primary-pale */
+  --tac-user: #FEF0E4;         /* --color-primary-pale：使用者提問泡泡底色 */
+  --tac-chip-hover: var(--tac-user); /* 建議問題按鈕滑過的底色（預設同提問泡泡） */
   --tac-font: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
 
   /* 外觀參數。以下全部是預設值：嵌入的網站可以在自己的 CSS 對 tainan-aid-chat 標籤
@@ -96,7 +97,7 @@ button:focus-visible, a:focus-visible {
 .dock.wide .ball { width: auto; height: var(--tac-pill-height); padding: 0 20px 0 16px; border-radius: 999px; }
 .dock.wide .ball svg { width: 22px; height: 22px; }
 .dock.wide .label { display: block; }
-.ball:hover { filter: brightness(1.08); }
+.ball:hover { filter: brightness(0.92); }
 /* 側邊面板：從右邊滑出，和視窗一樣高；寬度可由網站 CSS 覆蓋 */
 .scrim { position: fixed; inset: 0; z-index: var(--tac-z); background: var(--tac-scrim); }
 .scrim[hidden] { display: none; }
@@ -123,7 +124,7 @@ header h2 { flex: 1; min-width: 0; margin: 0; font-size: 16px; font-weight: 700;
 
 .log { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; background: var(--tac-surface); }
 .msg { max-width: 92%; padding: 10px 12px; border-radius: 12px; overflow-wrap: anywhere; }
-.msg.user { align-self: flex-end; background: var(--tac-user); border-bottom-right-radius: 4px; white-space: pre-wrap; }
+.msg.user { align-self: flex-end; background: var(--tac-user); border: 1px solid var(--tac-line); border-bottom-right-radius: 4px; white-space: pre-wrap; }
 .msg.bot { align-self: flex-start; background: var(--tac-bg); border: 1px solid var(--tac-line); border-bottom-left-radius: 4px; }
 .msg.bot p { margin: 0 0 6px; }
 .msg.bot p:last-child { margin-bottom: 0; }
@@ -147,7 +148,7 @@ header h2 { flex: 1; min-width: 0; margin: 0; font-size: 16px; font-weight: 700;
 .sources + .chips, .msg.bot > .chips { margin-top: 10px; }
 /* 圓角用固定值而不是 999px：單行時看起來一樣是膠囊，問題太長換成兩行時才不會變成橢圓 */
 .chip { border: 1px solid var(--tac-accent); color: var(--tac-accent-text); background: var(--tac-bg); border-radius: 16px; padding: 5px 12px; font-size: 13.5px; line-height: 1.45; text-align: left; }
-.chip:hover { background: var(--tac-user); }
+.chip:hover { background: var(--tac-chip-hover); }
 
 form { display: flex; gap: 8px; align-items: flex-end; padding: 10px 12px 6px; border-top: 1px solid var(--tac-line); background: var(--tac-bg); }
 textarea {
